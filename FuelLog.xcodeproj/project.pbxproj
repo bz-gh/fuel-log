@@ -1,0 +1,371 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05933928E604411BDEF328E2 /* FuelLogApp.swift */; };
+		952F3DC0CD713794907B8608 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2575DB878A89EEE88C28951A /* ContentView.swift */; };
+		B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */; };
+		D419E3B0604EAE56B187A20F /* Forms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F81ABF689E08549A8978C9 /* Forms.swift */; };
+		D5301859743A0A1630810A5C /* FuelLogCore in Frameworks */ = {isa = PBXBuildFile; productRef = CD759C314CE21FB820ED03CA /* FuelLogCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0356EB2B8EEE2CFFE24AFB15 /* FuelLog.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FuelLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		05933928E604411BDEF328E2 /* FuelLogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuelLogApp.swift; sourceTree = "<group>"; };
+		10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleDetailView.swift; sourceTree = "<group>"; };
+		2575DB878A89EEE88C28951A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		27F81ABF689E08549A8978C9 /* Forms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Forms.swift; sourceTree = "<group>"; };
+		3FEC686D14D04131FD93E725 /* FuelLogCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FuelLogCore; path = FuelLogCore; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5ABFA0DC7946447164DFA682 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5301859743A0A1630810A5C /* FuelLogCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0F8CCAC5FB1B698201DA68CC = {
+			isa = PBXGroup;
+			children = (
+				204242D323DC4368231E9059 /* FuelLog */,
+				E31B4EAD63A6CC996C819901 /* Packages */,
+				99BDF7AF9805D1AAEAEB5D86 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		204242D323DC4368231E9059 /* FuelLog */ = {
+			isa = PBXGroup;
+			children = (
+				05933928E604411BDEF328E2 /* FuelLogApp.swift */,
+				617AD9B4A3CC789D6DA3A71E /* Views */,
+			);
+			path = FuelLog;
+			sourceTree = "<group>";
+		};
+		617AD9B4A3CC789D6DA3A71E /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				2575DB878A89EEE88C28951A /* ContentView.swift */,
+				27F81ABF689E08549A8978C9 /* Forms.swift */,
+				10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		99BDF7AF9805D1AAEAEB5D86 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0356EB2B8EEE2CFFE24AFB15 /* FuelLog.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E31B4EAD63A6CC996C819901 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				3FEC686D14D04131FD93E725 /* FuelLogCore */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F1185A1E65BCE924C7D2BA57 /* FuelLog */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2433689B741F05C8250A2746 /* Build configuration list for PBXNativeTarget "FuelLog" */;
+			buildPhases = (
+				04379C73445BDFFA150CA9F3 /* Sources */,
+				5ABFA0DC7946447164DFA682 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FuelLog;
+			packageProductDependencies = (
+				CD759C314CE21FB820ED03CA /* FuelLogCore */,
+			);
+			productName = FuelLog;
+			productReference = 0356EB2B8EEE2CFFE24AFB15 /* FuelLog.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		81B1079488952096B87BAFE8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					F1185A1E65BCE924C7D2BA57 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = D4D60B1337190AD93B2BC406 /* Build configuration list for PBXProject "FuelLog" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 0F8CCAC5FB1B698201DA68CC;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				0DAAE7078308DBB38F197DBD /* XCLocalSwiftPackageReference "FuelLogCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 99BDF7AF9805D1AAEAEB5D86 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F1185A1E65BCE924C7D2BA57 /* FuelLog */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		04379C73445BDFFA150CA9F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				952F3DC0CD713794907B8608 /* ContentView.swift in Sources */,
+				D419E3B0604EAE56B187A20F /* Forms.swift in Sources */,
+				19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */,
+				B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		05C21AA6612DAE09EF0751F2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = "FuelLog/FuelLog-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "FuelLog/FuelLog-macOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = FuelLog/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		0C18941AC42B67461D73CFBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				ICLOUD_CONTAINER = iCloud.com.example.FuelLog;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.FuelLog;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A1F6FBCE8E8951436F67FF1C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				ICLOUD_CONTAINER = iCloud.com.example.FuelLog;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.FuelLog;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E031667F3E58A73E18E2058C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = "FuelLog/FuelLog-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "FuelLog/FuelLog-macOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = FuelLog/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2433689B741F05C8250A2746 /* Build configuration list for PBXNativeTarget "FuelLog" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E031667F3E58A73E18E2058C /* Debug */,
+				05C21AA6612DAE09EF0751F2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D4D60B1337190AD93B2BC406 /* Build configuration list for PBXProject "FuelLog" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0C18941AC42B67461D73CFBC /* Debug */,
+				A1F6FBCE8E8951436F67FF1C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		0DAAE7078308DBB38F197DBD /* XCLocalSwiftPackageReference "FuelLogCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = FuelLogCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		CD759C314CE21FB820ED03CA /* FuelLogCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FuelLogCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 81B1079488952096B87BAFE8 /* Project object */;
+}

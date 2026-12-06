@@ -1,0 +1,126 @@
+import Foundation
+import Testing
+@testable import FuelLogCore
+
+private let sample = """
+"Type","MPG","Date","Time","Vehicle","Odometer","Filled Up","Cost/Gallon","Gallons","Total Cost","Octane","Gas Brand","Location","Tags","Payment Type","Tire Pressure","Notes","Services"
+"Gas","0.0","2022-01-01","8:12 AM","SOLD ‘22 Toyota Tacoma","1,000","Full","$3.000","10.000","$30.00","Regular [Octane: 87]","BP","BP","","VISA","0","",""
+"Gas","20.0","2022-01-08","9:00 PM","SOLD ‘22 Toyota Tacoma","1,200","Full","$3.000","10.000","$30.00","","","","","","0","21.5",""
+"Gas","0.0","2022-01-10","9:00 AM","SOLD ‘22 Toyota Tacoma","1,300","Partial","$3.000","4.000","$12.00","","","","","","0","",""
+"Gas","25.0","2022-01-12","9:00 AM","SOLD ‘22 Toyota Tacoma","1,500","Full","$3.000","8.000","$24.00","","","","","","0","",""
+"Service","0.0","2022-02-01","10:00 AM","SOLD ‘22 Toyota Tacoma","2,000","","","","$89.99","","","Dealer","","","0","","Oil Filter, Engine Oil"
+"Gas","0.0","2020-01-14","10:00 AM","RENTAL ‘20 Toyota Corolla","300","Full","$2.179","8.0","$18.00","","","","","","0","Filled up when picked up",""
+"""
+
+@Test func csvHandlesQuotesAndCommas() {
+    let rows = CSV.parse("a,\"b, c\",\"say \"\"hi\"\"\"\r\n1,2,3\n")
+    #expect(rows == [["a", "b, c", "say \"hi\""], ["1", "2", "3"]])
+}
+
+@Test func vehicleNames() {
+    #expect(FuellyImporter.parseVehicleName("SOLD ‘22 Toyota Tacoma") == ("Toyota Tacoma", 2022, .sold))
+    #expect(FuellyImporter.parseVehicleName("RENTAL ‘18 Toyota RAV4") == ("Toyota RAV4", 2018, .rental))
+    #expect(FuellyImporter.parseVehicleName("‘26 BMW X5") == ("BMW X5", 2026, .active))
+    #expect(FuellyImporter.parseVehicleName("Daily Driver") == ("Daily Driver", nil, .active))
+}
+
+@Test func importsSample() throws {
+    let r = try FuellyImporter.parse(sample)
+    #expect(r.vehicles.count == 2)
+    #expect(r.fuel.count == 5)
+    #expect(r.services.count == 1)
+    #expect(r.services[0].items == ["Oil Filter", "Engine Oil"])
+    #expect(r.services[0].cost == 89.99)
+    #expect(r.fuel[0].odometer == 1000)
+    #expect(r.fuel[0].octane == 87)
+    #expect(r.fuel[1].dashboardMPG == 21.5)
+    #expect(r.fuel[1].notes == "")
+    #expect(r.fuel[2].fill == .partial)
+    #expect(r.fuel[4].notes == "Filled up when picked up")
+}
+
+@Test func economyCarriesPartialsAndComparesDashboard() throws {
+    let r = try FuellyImporter.parse(sample)
+    let tacoma = r.fuel.filter { $0.vehicleID == r.vehicles[0].id }
+    let tanks = Economy.tanks(tacoma)
+    #expect(tanks.count == 2)
+    let first = try #require(tanks[tacoma[1].id])
+    #expect(first.mpg == 20)
+    #expect(abs(first.dashboardErrorPercent! - 7.5) < 0.001)
+    // Partial (4 gal) rolls into the next full fill-up: 300 mi / 12 gal.
+    #expect(tanks[tacoma[3].id]?.mpg == 25)
+
+    let s = Economy.summary(tacoma, tanks: tanks)
+    #expect(s.averageMPG == 500.0 / 22.0)
+    #expect(s.dashboardTanks == 1)
+    #expect(abs(s.dashboardErrorPercent! - 7.5) < 0.001)
+    #expect(s.totalCost == 96)
+}
+
+@Test func missedFillUpRestartsCalculation() {
+    let v = UUID()
+    let entries = [
+        FuelEntry(vehicleID: v, odometer: 100, gallons: 10),
+        FuelEntry(vehicleID: v, odometer: 600, gallons: 5, missedPrevious: true),
+        FuelEntry(vehicleID: v, odometer: 900, gallons: 10),
+    ]
+    let tanks = Economy.tanks(entries)
+    #expect(tanks.count == 1)
+    #expect(tanks[entries[2].id]?.mpg == 30)
+}
+
+@MainActor @Test func storeRoundTripAndReimport() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let store = LogStore()
+    await store.open(root: dir)
+    let first = try store.importFuelly(sample)
+    #expect(first.vehiclesAdded == 2 && first.fuelAdded == 5 && first.servicesAdded == 1)
+    let again = try store.importFuelly(sample)
+    #expect(again.vehiclesAdded == 0 && again.fuelAdded == 0 && again.duplicatesSkipped == 6)
+    await store.flush()
+
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    #expect(reopened.vehicles.count == 2)
+    #expect(reopened.fuelEntries.count == 5)
+    #expect(reopened.services.count == 1)
+    #expect(reopened.vehicles.first?.status == .rental)
+
+    reopened.delete(reopened.vehicles[0])
+    await reopened.flush()
+    let third = LogStore()
+    await third.open(root: dir)
+    #expect(third.vehicles.count == 1)
+    #expect(third.fuelEntries.count == 4)
+}
+
+/// Checks a real export when FUELLY_CSV points at one: our MPG should match Fuelly's own column.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["FUELLY_CSV"] != nil))
+func realExportMatchesFuelly() throws {
+    let path = ProcessInfo.processInfo.environment["FUELLY_CSV"]!
+    let text = try String(contentsOfFile: path, encoding: .utf8)
+    let r = try FuellyImporter.parse(text)
+    let rows = CSV.parse(text)
+    let header = rows[0]
+    let mpgCol = header.firstIndex(of: "MPG")!
+    let gas = rows.dropFirst().filter { $0[0] == "Gas" }
+    #expect(gas.count == r.fuel.count)
+
+    var tanks: [UUID: TankResult] = [:]
+    for v in r.vehicles {
+        tanks.merge(Economy.tanks(r.fuel.filter { $0.vehicleID == v.id })) { a, _ in a }
+    }
+    var mismatches: [String] = []
+    for (entry, row) in zip(r.fuel, gas) {
+        let theirs = Double(row[mpgCol]) ?? 0
+        let ours = tanks[entry.id]?.mpg ?? 0
+        if abs(theirs - ours) > 0.06 { mismatches.append("\(row[2]) \(row[4]): Fuelly \(theirs), ours \(ours)") }
+    }
+    print("Vehicles: \(r.vehicles.count), fill-ups: \(r.fuel.count), service: \(r.services.count)")
+    print("Dashboard readings: \(r.fuel.filter { $0.dashboardMPG != nil }.count)")
+    print("Warnings:\n  " + r.warnings.joined(separator: "\n  "))
+    print("MPG mismatches (\(mismatches.count)):\n  " + mismatches.joined(separator: "\n  "))
+    #expect(mismatches.count <= 1)
+}
