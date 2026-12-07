@@ -130,6 +130,7 @@ struct VehicleForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var vehicle: Vehicle
     @State private var vin: String
+    @State private var info: VehicleInfo
     @State private var confirmingDelete = false
     /// A newly picked photo (JPEG), saved along with the vehicle.
     @State private var newPhoto: Data?
@@ -140,6 +141,7 @@ struct VehicleForm: View {
     init(vehicle: Vehicle, isNew: Bool, onSave: @escaping (Vehicle) -> Void = { _ in }) {
         _vehicle = State(initialValue: vehicle)
         _vin = State(initialValue: vehicle.vin ?? "")
+        _info = State(initialValue: vehicle.info ?? VehicleInfo())
         self.isNew = isNew
         self.onSave = onSave
     }
@@ -195,9 +197,8 @@ struct VehicleForm: View {
                     } label: {
                         Label("VIN", systemImage: "barcode")
                     }
-                    TextField("Notes", text: $vehicle.notes, prompt: Text("Plate, tire size, insurance…"), axis: .vertical)
                 } header: {
-                    Text("Details")
+                    Text("Identification")
                 } footer: {
                     if !cleanVIN.isEmpty && cleanVIN.count != 17 {
                         Text("VINs are 17 characters. This one has \(cleanVIN.count).")
@@ -205,6 +206,54 @@ struct VehicleForm: View {
                     } else {
                         Text("The VIN is on the driver's side of the dashboard, the door jamb, and your registration.")
                     }
+                }
+
+                Section("Registration") {
+                    TextRow("License plate", symbol: "rectangle.and.text.magnifyingglass", text: $info.licensePlate,
+                            prompt: "ABC 1234", allCaps: true)
+                    TextRow("State", symbol: "map", text: $info.plateRegion, prompt: "e.g. MA")
+                    OptionalDateRow("Expires", symbol: "calendar.badge.exclamationmark", date: $info.registrationExpires)
+                }
+
+                Section {
+                    TextRow("Company", symbol: "building.2", text: $info.insuranceCompany, prompt: "e.g. Geico")
+                    TextRow("Policy number", symbol: "number", text: $info.policyNumber, prompt: "Policy #", allCaps: true)
+                    TextRow("Claims phone", symbol: "phone", text: $info.insurancePhone, prompt: "1-800-…", phone: true)
+                    OptionalDateRow("Renews", symbol: "calendar.badge.clock", date: $info.insuranceRenews)
+                } header: {
+                    Text("Insurance")
+                } footer: {
+                    Text("Fuel Log reminds you 2 weeks before your registration or insurance is due.")
+                }
+
+                Section {
+                    TextRow("Tire size", symbol: "tire", text: $info.tireSize, prompt: "e.g. 285/40R22", allCaps: true)
+                    NumberField("Front tire PSI", symbol: "gauge.with.dots.needle.33percent",
+                                value: $info.tirePressureFront, format: .number, prompt: Text("35"))
+                        .decimalKeyboard()
+                    NumberField("Rear tire PSI", symbol: "gauge.with.dots.needle.33percent",
+                                value: $info.tirePressureRear, format: .number, prompt: Text("38"))
+                        .decimalKeyboard()
+                    TextRow("Oil", symbol: "drop.fill", text: $info.oilType, prompt: "e.g. 0W-20 synthetic")
+                    TextRow("Oil capacity", symbol: "drop.halffull", text: $info.oilCapacity, prompt: "e.g. 4.8 qt")
+                    TextRow("Fuel", symbol: "fuelpump", text: $info.fuelGrade, prompt: "e.g. Premium 91+")
+                    TextRow("Wiper blades", symbol: "windshield.front.and.wiper", text: $info.wiperSizes, prompt: "e.g. 26\" / 18\"")
+                    TextRow("Paint color", symbol: "paintpalette", text: $info.paintColor, prompt: "e.g. Daytona Gray")
+                } header: {
+                    Text("Specs")
+                } footer: {
+                    Text("Tire sizes and pressures are on the sticker inside the driver's door.")
+                }
+
+                Section("Purchase") {
+                    OptionalDateRow("Purchased", symbol: "calendar", date: $info.purchaseDate)
+                    NumberField("Price", symbol: "dollarsign.circle", value: $info.purchasePrice,
+                                format: .number, prompt: Text("$0"))
+                        .decimalKeyboard()
+                }
+
+                Section("Notes") {
+                    TextField("Notes", text: $vehicle.notes, prompt: Text("Anything else worth remembering"), axis: .vertical)
                 }
 
                 if !isNew {
@@ -241,6 +290,8 @@ struct VehicleForm: View {
     private func save() {
         vehicle.name = vehicle.name.trimmingCharacters(in: .whitespaces)
         vehicle.vin = cleanVIN.isEmpty ? nil : cleanVIN
+        let cleanInfo = info.cleaned()
+        vehicle.info = cleanInfo.isEmpty ? nil : cleanInfo
         store.save(vehicle)
         if let newPhoto {
             store.setPhoto(newPhoto, for: vehicle.id)
@@ -300,6 +351,77 @@ struct VehicleForm: View {
             .foregroundStyle(.white)
             .background(.black.opacity(0.35), in: .capsule)
             .padding(12)
+        }
+    }
+}
+
+/// A labelled, right-aligned text field for an optional value: clearing it stores nil.
+struct TextRow: View {
+    let label: String
+    let symbol: String
+    @Binding var text: String?
+    var prompt = ""
+    var allCaps = false
+    var phone = false
+
+    init(_ label: String, symbol: String, text: Binding<String?>, prompt: String = "",
+         allCaps: Bool = false, phone: Bool = false) {
+        self.label = label
+        self.symbol = symbol
+        self._text = text
+        self.prompt = prompt
+        self.allCaps = allCaps
+        self.phone = phone
+    }
+
+    var body: some View {
+        LabeledContent {
+            TextField(label, text: Binding(get: { text ?? "" }, set: { text = $0 }), prompt: Text(prompt))
+                .multilineTextAlignment(.trailing)
+                .labelsHidden()
+                .autocorrectionDisabled(allCaps || phone)
+                #if os(iOS)
+                .textInputAutocapitalization(allCaps ? .characters : .sentences)
+                .keyboardType(phone ? .phonePad : .default)
+                #endif
+        } label: {
+            Label(label, systemImage: symbol)
+        }
+    }
+}
+
+/// An optional date: an Add button until it's set, then a date picker with a clear button.
+struct OptionalDateRow: View {
+    let label: String
+    let symbol: String
+    @Binding var date: Date?
+
+    init(_ label: String, symbol: String, date: Binding<Date?>) {
+        self.label = label
+        self.symbol = symbol
+        self._date = date
+    }
+
+    var body: some View {
+        LabeledContent {
+            if let current = date {
+                HStack(spacing: 6) {
+                    DatePicker(label, selection: Binding(get: { current }, set: { date = $0 }), displayedComponents: .date)
+                        .labelsHidden()
+                    Button {
+                        date = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Clear \(label)")
+                }
+            } else {
+                Button("Add") { date = Calendar.current.startOfDay(for: .now) }
+                    .buttonStyle(.borderless)
+            }
+        } label: {
+            Label(label, systemImage: symbol)
         }
     }
 }

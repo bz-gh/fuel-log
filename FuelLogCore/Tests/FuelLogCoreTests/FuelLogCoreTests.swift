@@ -371,3 +371,35 @@ func realExportRoundTrips() async throws {
     await reopened.open(root: dir)
     #expect(reopened.vehicles.isEmpty && reopened.fuelEntries.isEmpty)
 }
+
+@MainActor @Test func vehicleInfoRoundTripsAndOldFilesStillLoad() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogInfo-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+
+    var info = VehicleInfo()
+    info.licensePlate = " abc 1234 "
+    info.plateRegion = "MA"
+    info.registrationExpires = Calendar.current.date(byAdding: .day, value: 10, to: .now)
+    info.policyNumber = ""
+    info.tirePressureFront = 35
+    info.purchasePrice = 68_000
+    store.save(Vehicle(name: "Audi SQ8", year: 2026, info: info.cleaned()))
+    // A record written before VehicleInfo existed.
+    let old = #"{"id":"11111111-2222-3333-4444-555555555555","name":"Old Car","status":"active","notes":"","modifiedAt":"2024-01-01T00:00:00Z"}"#
+    try Data(old.utf8).write(to: dir.appending(path: "Vehicles/11111111-2222-3333-4444-555555555555.json"))
+    await store.flush()
+
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    #expect(reopened.vehicles.count == 2)
+    let audi = try #require(reopened.vehicles.first { $0.name == "Audi SQ8" })
+    #expect(audi.info?.licensePlate == "ABC 1234")
+    #expect(audi.info?.policyNumber == nil)
+    #expect(audi.info?.tirePressureFront == 35)
+    #expect(audi.info?.hasInsurance == false && audi.info?.hasRegistration == true)
+    let renewal = try #require(audi.info?.renewals.first)
+    #expect(renewal.kind == .registration && renewal.daysLeft() == 10 && renewal.needsAttention())
+    #expect(reopened.vehicles.first { $0.name == "Old Car" }?.info == nil)
+}

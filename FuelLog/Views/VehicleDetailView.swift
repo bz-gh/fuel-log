@@ -45,6 +45,8 @@ struct VehicleDetailView: View {
                     RangeCard(summary: summary, entries: entries)
                 }
 
+                DetailsCard(vehicle: vehicle, tint: tint) { editingVehicle = vehicle }
+
                 if tanks.count >= 2 {
                     TrendCard(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint)
                 }
@@ -62,9 +64,6 @@ struct VehicleDetailView: View {
                                    onSelect: { editingService = $0 },
                                    onAdd: { editingService = ServiceRecord(vehicleID: vehicle.id) })
 
-                if !selecting && (vehicle.vin != nil || !vehicle.notes.isEmpty) {
-                    DetailsCard(vehicle: vehicle)
-                }
 
                 FillUpList(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint,
                            selection: selecting ? $pickedFuel : nil) {
@@ -864,49 +863,290 @@ struct ServiceRow: View {
 
 struct DetailsCard: View {
     let vehicle: Vehicle
+    let tint: Color
+    let onEdit: () -> Void
 
     var body: some View {
+        let info = vehicle.info ?? VehicleInfo()
+        let empty = info.isEmpty && vehicle.vin == nil && vehicle.notes.isEmpty
         Card {
-            VStack(alignment: .leading, spacing: 12) {
-                CardHeader(title: "Vehicle Details", symbol: "info.circle")
-                if let vin = vehicle.vin {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("VIN").font(.caption).foregroundStyle(.secondary)
-                            Text(vin)
-                                .font(.body.monospaced().weight(.medium))
-                                .textSelection(.enabled)
-                        }
-                        Spacer()
-                        Button {
-                            copy(vin)
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
+            VStack(alignment: .leading, spacing: 14) {
+                CardHeader(title: "Vehicle Details", symbol: "info.circle") {
+                    if !empty {
+                        Button("Edit", action: onEdit)
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.borderless)
                     }
                 }
-                if !vehicle.notes.isEmpty {
-                    if vehicle.vin != nil { Divider() }
-                    Text(vehicle.notes)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
+
+                if empty {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "list.bullet.clipboard.fill")
+                            .font(.title2)
+                            .foregroundStyle(tint.gradient)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Keep your plate, VIN, insurance, tire size and oil specs here, ready when you need them.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("Add Details", action: onEdit)
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+                        }
+                    }
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14, alignment: .top)],
+                              alignment: .leading, spacing: 14) {
+                        if info.hasRegistration { registration(info) }
+                        if info.hasInsurance { insurance(info) }
+                        if let vin = vehicle.vin {
+                            DetailGroup(title: "VIN", symbol: "barcode") {
+                                DetailRow(value: vin, mono: true, copyable: true)
+                            }
+                        }
+                        if info.hasSpecs { specs(info) }
+                        if info.hasPurchase { purchase(info) }
+                    }
+                    if !vehicle.notes.isEmpty {
+                        DetailGroup(title: "Notes", symbol: "note.text") {
+                            Text(vehicle.notes)
+                                .font(.callout)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
         }
     }
 
-    private func copy(_ text: String) {
-        #if os(iOS)
-        UIPasteboard.general.string = text
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        #endif
+    private func registration(_ info: VehicleInfo) -> some View {
+        DetailGroup(title: "Registration", symbol: "doc.text.fill") {
+            if let plate = info.licensePlate {
+                HStack(spacing: 10) {
+                    PlateView(plate: plate, region: info.plateRegion)
+                    Spacer(minLength: 0)
+                    CopyButton(text: plate)
+                }
+            } else if let region = info.plateRegion {
+                DetailRow(label: "State", value: region)
+            }
+            if let date = info.registrationExpires {
+                RenewalRow(label: "Expires", renewal: .init(kind: .registration, date: date))
+            }
+        }
     }
+
+    private func insurance(_ info: VehicleInfo) -> some View {
+        DetailGroup(title: "Insurance", symbol: "shield.lefthalf.filled") {
+            if let company = info.insuranceCompany {
+                Text(company).font(.headline)
+            }
+            if let policy = info.policyNumber {
+                DetailRow(label: "Policy", value: policy, mono: true, copyable: true)
+            }
+            if let phone = info.insurancePhone {
+                HStack {
+                    DetailRow(label: "Claims", value: phone)
+                    if let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) {
+                        Link(destination: url) {
+                            Label("Call", systemImage: "phone.fill").labelStyle(.iconOnly)
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            if let date = info.insuranceRenews {
+                RenewalRow(label: "Renews", renewal: .init(kind: .insurance, date: date))
+            }
+        }
+    }
+
+    private func specs(_ info: VehicleInfo) -> some View {
+        DetailGroup(title: "Specs", symbol: "wrench.adjustable.fill") {
+            if let tires = info.tireSize { DetailRow(label: "Tires", value: tires, mono: true, copyable: true) }
+            if let pressure = pressureText(info) { DetailRow(label: "Pressure", value: pressure) }
+            if let oil = [info.oilType, info.oilCapacity].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
+                DetailRow(label: "Oil", value: oil)
+            }
+            if let fuel = info.fuelGrade { DetailRow(label: "Fuel", value: fuel) }
+            if let wipers = info.wiperSizes { DetailRow(label: "Wipers", value: wipers) }
+            if let paint = info.paintColor { DetailRow(label: "Paint", value: paint) }
+        }
+    }
+
+    private func purchase(_ info: VehicleInfo) -> some View {
+        DetailGroup(title: "Purchase", symbol: "cart.fill") {
+            if let date = info.purchaseDate {
+                DetailRow(label: "Bought", value: date.formatted(.dateTime.month(.abbreviated).day().year()))
+                DetailRow(label: "Owned", value: ownedFor(since: date))
+            }
+            if let price = info.purchasePrice {
+                DetailRow(label: "Price", value: price.formatted(.currency(code: "USD").precision(.fractionLength(0))))
+            }
+        }
+    }
+
+    private func pressureText(_ info: VehicleInfo) -> String? {
+        switch (info.tirePressureFront, info.tirePressureRear) {
+        case let (f?, r?) where f == r: "\(f) PSI"
+        case let (f?, r?): "\(f) front · \(r) rear PSI"
+        case let (f?, nil): "\(f) PSI front"
+        case let (nil, r?): "\(r) PSI rear"
+        default: nil
+        }
+    }
+
+    /// "2 yr 9 mo", "5 mo", "3 days"
+    private func ownedFor(since date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date, to: .now)
+        let y = parts.year ?? 0, m = parts.month ?? 0
+        if y > 0 { return m > 0 ? "\(y) yr \(m) mo" : "\(y) yr" }
+        if m > 0 { return "\(m) mo" }
+        let d = max(parts.day ?? 0, 0)
+        return "\(d) day\(d == 1 ? "" : "s")"
+    }
+}
+
+/// A titled block inside the Details card.
+struct DetailGroup<Content: View>: View {
+    let title: String
+    let symbol: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.primary.opacity(0.04), in: .rect(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// "Tires    285/40R22  [copy]"
+struct DetailRow: View {
+    var label: String?
+    let value: String
+    var mono = false
+    var copyable = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let label {
+                Text(label).font(.subheadline).foregroundStyle(.secondary)
+                    .frame(minWidth: 64, alignment: .leading)
+            }
+            Text(value)
+                .font(mono ? .body.monospaced().weight(.medium) : .body.weight(.medium))
+                .textSelection(.enabled)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            if copyable { CopyButton(text: value) }
+        }
+    }
+}
+
+/// "Expires  Mar 3, 2027   [Due in 12 days]"
+struct RenewalRow: View {
+    let label: String
+    let renewal: VehicleInfo.Renewal
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+                .frame(minWidth: 64, alignment: .leading)
+            Text(renewal.date.formatted(.dateTime.month(.abbreviated).day().year()))
+                .font(.body.weight(.medium))
+            Spacer(minLength: 0)
+            RenewalPill(renewal: renewal)
+        }
+    }
+}
+
+struct RenewalPill: View {
+    let renewal: VehicleInfo.Renewal
+
+    var body: some View {
+        let days = renewal.daysLeft()
+        if days < 0 {
+            Pill("Expired", symbol: "exclamationmark.triangle.fill", tint: .red)
+        } else if days == 0 {
+            Pill("Due today", tint: .red)
+        } else if days <= 30 {
+            Pill("Due in \(days) day\(days == 1 ? "" : "s")", tint: .orange)
+        }
+    }
+}
+
+/// The plate, drawn like a small license plate.
+struct PlateView: View {
+    let plate: String
+    let region: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let region {
+                Text(region.uppercased())
+                    .font(.system(size: 9, weight: .heavy))
+                    .tracking(1.5)
+                    .foregroundStyle(.blue)
+            }
+            Text(plate)
+                .font(.system(size: 22, weight: .bold, design: .monospaced))
+                .foregroundStyle(.black)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background(.white, in: .rect(cornerRadius: 6, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(.black.opacity(0.35), lineWidth: 1.5)
+        }
+        .textSelection(.enabled)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("License plate \(plate)\(region.map { ", \($0)" } ?? "")")
+    }
+}
+
+struct CopyButton: View {
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            #if os(iOS)
+            UIPasteboard.general.string = text
+            #else
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            #endif
+            withAnimation { copied = true }
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                withAnimation { copied = false }
+            }
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(copied ? "Copied" : "Copy")
+    }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 extension Set {

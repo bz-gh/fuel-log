@@ -29,8 +29,9 @@ struct HomeView: View {
                 YearCard()
 
                 let due = attention
-                if !due.isEmpty {
-                    AttentionCard(items: due, open: open)
+                let renewals = renewalsDue
+                if !due.isEmpty || !renewals.isEmpty {
+                    AttentionCard(items: due, renewals: renewals, open: open)
                 }
 
                 if !current.isEmpty {
@@ -155,6 +156,14 @@ struct HomeView: View {
         .sorted { $0.status.level > $1.status.level }
     }
 
+    /// Registration or insurance that has lapsed or is due within a month.
+    private var renewalsDue: [RenewalItem] {
+        current.flatMap { v in
+            (v.info?.renewals ?? []).filter { $0.needsAttention() }.map { RenewalItem(vehicle: v, renewal: $0) }
+        }
+        .sorted { $0.renewal.date < $1.renewal.date }
+    }
+
     private var recentActivity: [ActivityItem] {
         let byID = Dictionary(uniqueKeysWithValues: store.vehicles.map { ($0.id, $0) })
         let nameCounts = Dictionary(grouping: store.vehicles, by: \.name).mapValues(\.count)
@@ -273,15 +282,55 @@ struct AttentionItem: Identifiable {
     var id: UUID { reminder.id }
 }
 
+struct RenewalItem: Identifiable {
+    let vehicle: Vehicle
+    let renewal: VehicleInfo.Renewal
+    var id: String { "\(vehicle.id)-\(renewal.kind.rawValue)" }
+}
+
 struct AttentionCard: View {
     let items: [AttentionItem]
+    var renewals: [RenewalItem] = []
     let open: (UUID) -> Void
+
+    private var urgent: Bool {
+        items.contains { $0.status.level == .overdue } || renewals.contains { $0.renewal.daysLeft() <= 0 }
+    }
 
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                CardHeader(title: "Needs Attention", symbol: "bell.badge.fill",
-                           tint: items.contains { $0.status.level == .overdue } ? .red : .orange)
+                CardHeader(title: "Needs Attention", symbol: "bell.badge.fill", tint: urgent ? .red : .orange)
+                ForEach(renewals) { item in
+                    let days = item.renewal.daysLeft()
+                    let color: Color = days <= 0 ? .red : .orange
+                    Button { open(item.vehicle.id) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: item.renewal.symbol)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(color.gradient, in: .rect(cornerRadius: 9, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(item.renewal.title) · \(item.vehicle.name)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                Text((item.renewal.kind == .registration ? "Expires " : "Renews ")
+                                     + item.renewal.date.formatted(.dateTime.month(.abbreviated).day().year()))
+                                    .font(.caption)
+                                    .foregroundStyle(days <= 0 ? color : .secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            RenewalPill(renewal: item.renewal)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
                 ForEach(items) { item in
                     let color = ReminderStyle.color(item.status.level, tint: Theme.color(for: item.vehicle))
                     Button { open(item.vehicle.id) } label: {

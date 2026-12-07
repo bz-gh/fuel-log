@@ -26,11 +26,13 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     public var photoID: UUID?
     /// Original vehicle name from an imported file; used to avoid duplicates on re-import.
     public var importKey: String?
+    /// Registration, insurance and specs. Optional so records saved before it existed still load.
+    public var info: VehicleInfo?
     public var modifiedAt: Date
 
     public init(id: UUID = UUID(), name: String, year: Int? = nil, status: Status = .active,
                 notes: String = "", vin: String? = nil, photoID: UUID? = nil,
-                importKey: String? = nil, modifiedAt: Date = .now) {
+                importKey: String? = nil, info: VehicleInfo? = nil, modifiedAt: Date = .now) {
         self.id = id
         self.name = name
         self.year = year
@@ -39,12 +41,110 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         self.vin = vin
         self.photoID = photoID
         self.importKey = importKey
+        self.info = info
         self.modifiedAt = modifiedAt
     }
 
     public var displayName: String {
         guard let year else { return name }
         return "\(year) \(name)"
+    }
+}
+
+/// Things worth having to hand about a car: registration, insurance, and the sizes and specs
+/// you need at the tire shop or parts counter. Every field is optional.
+public struct VehicleInfo: Codable, Hashable, Sendable {
+    public var licensePlate: String?
+    /// State or province on the plate.
+    public var plateRegion: String?
+    public var registrationExpires: Date?
+
+    public var insuranceCompany: String?
+    public var policyNumber: String?
+    /// Claims or roadside line.
+    public var insurancePhone: String?
+    public var insuranceRenews: Date?
+
+    public var tireSize: String?
+    /// Recommended cold pressures in PSI, from the door-jamb sticker.
+    public var tirePressureFront: Int?
+    public var tirePressureRear: Int?
+    /// e.g. "0W-20 synthetic"
+    public var oilType: String?
+    /// e.g. "4.8 qt"
+    public var oilCapacity: String?
+    /// e.g. "Premium (91+)"
+    public var fuelGrade: String?
+    /// e.g. 26" / 18"
+    public var wiperSizes: String?
+    public var paintColor: String?
+
+    public var purchaseDate: Date?
+    public var purchasePrice: Double?
+
+    public init() {}
+
+    /// A dated document: registration or insurance.
+    public struct Renewal: Hashable, Sendable {
+        public enum Kind: String, Sendable { case registration, insurance }
+        public let kind: Kind
+        public let date: Date
+
+        public init(kind: Kind, date: Date) {
+            self.kind = kind
+            self.date = date
+        }
+
+        public var title: String { kind == .registration ? "Registration" : "Insurance" }
+        public var symbol: String { kind == .registration ? "doc.text.fill" : "shield.lefthalf.filled" }
+
+        /// Whole days from today until the date (negative once it has passed).
+        public func daysLeft(now: Date = .now, calendar: Calendar = .current) -> Int {
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                    to: calendar.startOfDay(for: date)).day ?? 0
+        }
+
+        /// Expired, or due within a month.
+        public func needsAttention(now: Date = .now) -> Bool { daysLeft(now: now) <= 30 }
+    }
+
+    public var renewals: [Renewal] {
+        var out: [Renewal] = []
+        if let d = registrationExpires { out.append(Renewal(kind: .registration, date: d)) }
+        if let d = insuranceRenews { out.append(Renewal(kind: .insurance, date: d)) }
+        return out.sorted { $0.date < $1.date }
+    }
+
+    public var hasRegistration: Bool { licensePlate != nil || plateRegion != nil || registrationExpires != nil }
+    public var hasInsurance: Bool {
+        insuranceCompany != nil || policyNumber != nil || insurancePhone != nil || insuranceRenews != nil
+    }
+    public var hasSpecs: Bool {
+        tireSize != nil || tirePressureFront != nil || tirePressureRear != nil || oilType != nil
+            || oilCapacity != nil || fuelGrade != nil || wiperSizes != nil || paintColor != nil
+    }
+    public var hasPurchase: Bool { purchaseDate != nil || purchasePrice != nil }
+    public var isEmpty: Bool { !hasRegistration && !hasInsurance && !hasSpecs && !hasPurchase }
+
+    /// Empty strings become nil and text is trimmed, so "has" checks stay honest.
+    public func cleaned() -> VehicleInfo {
+        func c(_ s: String?) -> String? {
+            let t = s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return t.isEmpty ? nil : t
+        }
+        var i = self
+        i.licensePlate = c(licensePlate)?.uppercased()
+        i.plateRegion = c(plateRegion)
+        i.insuranceCompany = c(insuranceCompany)
+        i.policyNumber = c(policyNumber)
+        i.insurancePhone = c(insurancePhone)
+        i.tireSize = c(tireSize)
+        i.oilType = c(oilType)
+        i.oilCapacity = c(oilCapacity)
+        i.fuelGrade = c(fuelGrade)
+        i.wiperSizes = c(wiperSizes)
+        i.paintColor = c(paintColor)
+        return i
     }
 }
 

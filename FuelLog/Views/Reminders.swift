@@ -339,6 +339,28 @@ enum ReminderNotifier {
                 try? await center.add(request)
             }
         }
+        // Registration and insurance: a heads-up two weeks ahead (or on the day, if that's sooner).
+        let cal = Calendar.current
+        for vehicle in store.vehicles where vehicle.status == .active {
+            for renewal in vehicle.info?.renewals ?? [] {
+                if renewal.needsAttention() { attention += 1 }
+                let due = cal.startOfDay(for: renewal.date)
+                guard due > .now else { continue }
+                let early = cal.date(byAdding: .day, value: -14, to: due) ?? due
+                var when = cal.dateComponents([.year, .month, .day], from: early > .now ? early : due)
+                when.hour = 9
+                let content = UNMutableNotificationContent()
+                let verb = renewal.kind == .registration ? "expires" : "renews"
+                content.title = "\(renewal.title) \(verb) soon"
+                content.body = "\(vehicle.displayName): \(renewal.title.lowercased()) \(verb) "
+                    + renewal.date.formatted(.dateTime.month(.wide).day().year()) + "."
+                content.sound = .default
+                let request = UNNotificationRequest(identifier: prefix + "\(renewal.kind.rawValue)-\(vehicle.id.uuidString)",
+                                                    content: content,
+                                                    trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+                try? await center.add(request)
+            }
+        }
         try? await center.setBadgeCount(attention)
     }
 }
