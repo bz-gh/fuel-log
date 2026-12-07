@@ -174,7 +174,10 @@ struct HomeView: View {
         let service = store.services.prefix(8).compactMap { r in
             byID[r.vehicleID].map { ActivityItem(id: r.id, vehicle: $0, date: r.date, kind: .service(r), label: label($0)) }
         }
-        return Array((fuel + service).sorted { $0.date > $1.date }.prefix(6))
+        let events = store.events.prefix(8).compactMap { e in
+            byID[e.vehicleID].map { ActivityItem(id: e.id, vehicle: $0, date: e.date, kind: .event(e), label: label($0)) }
+        }
+        return Array((fuel + service + events).sorted { $0.date > $1.date }.prefix(6))
     }
 }
 
@@ -520,7 +523,7 @@ struct SpendCard: View {
 // MARK: - Recent activity
 
 struct ActivityItem: Identifiable {
-    enum Kind { case fuel(FuelEntry), service(ServiceRecord) }
+    enum Kind { case fuel(FuelEntry), service(ServiceRecord), event(VehicleEvent) }
     let id: UUID
     let vehicle: Vehicle
     let date: Date
@@ -570,6 +573,7 @@ struct ActivityRow: View {
         switch item.kind {
         case .fuel: "fuelpump.fill"
         case .service(let r): ServiceRow.symbol(for: r.items)
+        case .event(let e): EventStyle.symbol(e.kind)
         }
     }
 
@@ -580,6 +584,8 @@ struct ActivityRow: View {
             return "\(place) · \(Fmt.gallons(e.gallons)) gal"
         case .service(let r):
             return r.items.isEmpty ? (r.notes.isEmpty ? "Service" : r.notes) : r.items.joined(separator: ", ")
+        case .event(let e):
+            return e.displayTitle
         }
     }
 
@@ -587,6 +593,7 @@ struct ActivityRow: View {
         switch item.kind {
         case .fuel(let e): Fmt.money(e.cost)
         case .service(let r): r.cost.map { $0 > 0 ? Fmt.money($0) : "Free" } ?? "—"
+        case .event(let e): e.amount.map { $0.formatted(.currency(code: "USD").precision(.fractionLength($0 >= 1000 ? 0 : 2))) } ?? ""
         }
     }
 }

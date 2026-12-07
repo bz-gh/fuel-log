@@ -403,3 +403,61 @@ func realExportRoundTrips() async throws {
     #expect(renewal.kind == .registration && renewal.daysLeft() == 10 && renewal.needsAttention())
     #expect(reopened.vehicles.first { $0.name == "Old Car" }?.info == nil)
 }
+
+@MainActor @Test func eventsSaveSellAndCascade() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogEvents-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+    let car = Vehicle(name: "BMW X5", year: 2025)
+    store.save(car)
+    store.save(VehicleEvent(vehicleID: car.id, date: .now.addingTimeInterval(-86_400 * 400), kind: .purchased, amount: 71_000))
+    store.save(VehicleEvent(vehicleID: car.id, date: .now.addingTimeInterval(-86_400 * 100), kind: .roadTrip, title: "Maine"))
+    store.save(VehicleEvent(vehicleID: car.id, kind: .sold, odometer: 18_200, amount: 52_500))
+    #expect(store.vehicle(car.id)?.status == .sold)
+    await store.flush()
+
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    #expect(reopened.events(for: car.id).map(\.kind) == [.sold, .roadTrip, .purchased])
+    #expect(reopened.event(.purchased, for: car.id)?.amount == 71_000)
+    #expect(reopened.events.first { $0.kind == .roadTrip }?.displayTitle == "Maine")
+    reopened.delete(reopened.vehicle(car.id)!)
+    await reopened.flush()
+    let third = LogStore()
+    await third.open(root: dir)
+    #expect(third.events.isEmpty)
+}
+
+@MainActor @Test func purchaseDetailsBecomeAnEvent() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogMigrate-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+    var info = VehicleInfo()
+    info.purchaseDate = Date(timeIntervalSince1970: 1_741_000_000)
+    info.purchasePrice = 38_450
+    info.tireSize = "225/60R18"
+    let car = Vehicle(name: "RAV4", info: info)
+    store.save(car)
+    await store.flush()
+
+    for _ in 0..<2 {  // twice: the move happens once
+        let reopened = LogStore()
+        await reopened.open(root: dir)
+        await reopened.flush()
+        #expect(reopened.events.count == 1)
+        let e = try #require(reopened.event(.purchased, for: car.id))
+        #expect(e.amount == 38_450 && e.date == info.purchaseDate)
+        let v = try #require(reopened.vehicle(car.id))
+        #expect(v.info?.purchasePrice == nil && v.info?.purchaseDate == nil && v.info?.tireSize == "225/60R18")
+    }
+}
+
+@Test func unknownEventKindsReadAsOther() throws {
+    let json = #"{"id":"11111111-2222-3333-4444-555555555555","vehicleID":"11111111-2222-3333-4444-555555555556","date":"2026-01-01T00:00:00Z","kind":"teleported","title":"","notes":"","modifiedAt":"2026-01-01T00:00:00Z"}"#
+    let d = JSONDecoder()
+    d.dateDecodingStrategy = .iso8601
+    let e = try d.decode(VehicleEvent.self, from: Data(json.utf8))
+    #expect(e.kind == .other)
+}

@@ -148,6 +148,84 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
     }
 }
 
+/// Something that happened to a car that isn't a fill-up or maintenance: bought, sold, an
+/// accident, a recall, a road trip…
+public struct VehicleEvent: Codable, Identifiable, Hashable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Sendable {
+        case purchased, sold, accident, insuranceClaim, recall, inspection, registration,
+             modification, roadTrip, warranty, other
+
+        public var title: String {
+            switch self {
+            case .purchased: "Purchased"
+            case .sold: "Sold"
+            case .accident: "Accident"
+            case .insuranceClaim: "Insurance Claim"
+            case .recall: "Recall"
+            case .inspection: "Inspection"
+            case .registration: "Registration Renewed"
+            case .modification: "Modification"
+            case .roadTrip: "Road Trip"
+            case .warranty: "Warranty"
+            case .other: "Other"
+            }
+        }
+
+        /// What the amount means for this kind, if it has one.
+        public var amountLabel: String {
+            switch self {
+            case .purchased: "Price"
+            case .sold: "Sale price"
+            case .insuranceClaim: "Payout"
+            default: "Cost"
+            }
+        }
+    }
+
+    public var id: UUID
+    public var vehicleID: UUID
+    public var date: Date
+    public var kind: Kind
+    /// Your own title, mainly for `.other` ("Detailed", "New plates").
+    public var title: String
+    public var odometer: Double?
+    public var amount: Double?
+    public var notes: String
+    public var modifiedAt: Date
+
+    public init(id: UUID = UUID(), vehicleID: UUID, date: Date = .now, kind: Kind = .other, title: String = "",
+                odometer: Double? = nil, amount: Double? = nil, notes: String = "", modifiedAt: Date = .now) {
+        self.id = id
+        self.vehicleID = vehicleID
+        self.date = date
+        self.kind = kind
+        self.title = title
+        self.odometer = odometer
+        self.amount = amount
+        self.notes = notes
+        self.modifiedAt = modifiedAt
+    }
+
+    public var displayTitle: String {
+        let t = title.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? kind.title : t
+    }
+
+    // A newer app version may add kinds; read those as Other rather than failing.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        vehicleID = try c.decode(UUID.self, forKey: .vehicleID)
+        date = try c.decode(Date.self, forKey: .date)
+        kind = Kind(rawValue: (try? c.decode(String.self, forKey: .kind)) ?? "") ?? .other
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        odometer = try? c.decodeIfPresent(Double.self, forKey: .odometer)
+        amount = try? c.decodeIfPresent(Double.self, forKey: .amount)
+        notes = (try? c.decode(String.self, forKey: .notes)) ?? ""
+        modifiedAt = (try? c.decode(Date.self, forKey: .modifiedAt)) ?? date
+    }
+}
+
 public struct FuelEntry: Codable, Identifiable, Hashable, Sendable {
     public enum Fill: String, Codable, CaseIterable, Sendable {
         case full, partial

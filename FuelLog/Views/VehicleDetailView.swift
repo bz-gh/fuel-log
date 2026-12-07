@@ -9,6 +9,7 @@ struct VehicleDetailView: View {
     @State private var editingVehicle: Vehicle?
     @State private var editingService: ServiceRecord?
     @State private var editingReminder: ServiceReminder?
+    @State private var editingEvent: VehicleEvent?
     @State private var selecting = false
     @State private var pickedFuel: Set<UUID> = []
     @State private var pickedService: Set<UUID> = []
@@ -64,6 +65,12 @@ struct VehicleDetailView: View {
                                    onSelect: { editingService = $0 },
                                    onAdd: { editingService = ServiceRecord(vehicleID: vehicle.id) })
 
+
+                if !selecting {
+                    TimelineCard(vehicle: vehicle, tint: tint,
+                                 onAdd: { editingEvent = VehicleEvent(vehicleID: vehicle.id, kind: .other) },
+                                 onSelect: { editingEvent = $0 })
+                }
 
                 FillUpList(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint,
                            selection: selecting ? $pickedFuel : nil) {
@@ -138,6 +145,9 @@ struct VehicleDetailView: View {
             ToolbarItem {
                 Menu {
                     Button("Edit Vehicle…", systemImage: "slider.horizontal.3") { editingVehicle = vehicle }
+                    Button("Add Event…", systemImage: "calendar.badge.plus") {
+                        editingEvent = VehicleEvent(vehicleID: vehicle.id, kind: .other)
+                    }
                     Button("Select Records…", systemImage: "checkmark.circle") { selecting = true }
                         .disabled(entries.isEmpty && services.isEmpty)
                 } label: {
@@ -161,6 +171,9 @@ struct VehicleDetailView: View {
         .tint(tint)
         .sheet(item: $editingReminder) { reminder in
             ReminderForm(reminder: reminder, isNew: !store.reminders.contains { $0.id == reminder.id })
+        }
+        .sheet(item: $editingEvent) { event in
+            EventForm(event: event, isNew: !store.events.contains { $0.id == event.id })
         }
         .sheet(item: $editingService) { record in
             ServiceForm(record: record, isNew: !services.contains { $0.id == record.id })
@@ -862,13 +875,16 @@ struct ServiceRow: View {
 // MARK: - Details
 
 struct DetailsCard: View {
+    @Environment(LogStore.self) private var store
     let vehicle: Vehicle
     let tint: Color
     let onEdit: () -> Void
 
     var body: some View {
         let info = vehicle.info ?? VehicleInfo()
-        let empty = info.isEmpty && vehicle.vin == nil && vehicle.notes.isEmpty
+        let bought = store.event(.purchased, for: vehicle.id)
+        let sold = store.event(.sold, for: vehicle.id)
+        let empty = info.isEmpty && vehicle.vin == nil && vehicle.notes.isEmpty && bought == nil && sold == nil
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 CardHeader(title: "Vehicle Details", symbol: "info.circle") {
@@ -906,7 +922,7 @@ struct DetailsCard: View {
                             }
                         }
                         if info.hasSpecs { specs(info) }
-                        if info.hasPurchase { purchase(info) }
+                        if bought != nil || sold != nil { ownership(bought: bought, sold: sold) }
                     }
                     if !vehicle.notes.isEmpty {
                         DetailGroup(title: "Notes", symbol: "note.text") {
@@ -978,17 +994,29 @@ struct DetailsCard: View {
         }
     }
 
-    private func purchase(_ info: VehicleInfo) -> some View {
-        DetailGroup(title: "Purchase", symbol: "cart.fill") {
-            if let date = info.purchaseDate {
-                DetailRow(label: "Bought", value: date.formatted(.dateTime.month(.abbreviated).day().year()))
-                DetailRow(label: "Owned", value: ownedFor(since: date))
+    /// Bought and sold, from the timeline: how long you've had it and what it cost you in value.
+    private func ownership(bought: VehicleEvent?, sold: VehicleEvent?) -> some View {
+        DetailGroup(title: "Ownership", symbol: "key.fill") {
+            if let bought {
+                DetailRow(label: "Bought", value: [bought.date.formatted(.dateTime.month(.abbreviated).day().year()),
+                                                   bought.amount.map(money)].compactMap { $0 }.joined(separator: " · "))
             }
-            if let price = info.purchasePrice {
-                DetailRow(label: "Price", value: price.formatted(.currency(code: "USD").precision(.fractionLength(0))))
+            if let sold {
+                DetailRow(label: "Sold", value: [sold.date.formatted(.dateTime.month(.abbreviated).day().year()),
+                                                 sold.amount.map(money)].compactMap { $0 }.joined(separator: " · "))
+            }
+            if let bought {
+                DetailRow(label: sold == nil ? "Owned" : "Kept", value: ownedFor(since: bought.date, until: sold?.date ?? .now))
+            }
+            if let paid = bought?.amount, let got = sold?.amount, paid > 0 {
+                let lost = paid - got
+                DetailRow(label: lost >= 0 ? "Value lost" : "Value gained",
+                          value: "\(money(abs(lost))) (\(Int((abs(lost) / paid * 100).rounded()))%)")
             }
         }
     }
+
+    private func money(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
 
     private func pressureText(_ info: VehicleInfo) -> String? {
         switch (info.tirePressureFront, info.tirePressureRear) {
@@ -1001,8 +1029,8 @@ struct DetailsCard: View {
     }
 
     /// "2 yr 9 mo", "5 mo", "3 days"
-    private func ownedFor(since date: Date) -> String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date, to: .now)
+    private func ownedFor(since date: Date, until end: Date = .now) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date, to: end)
         let y = parts.year ?? 0, m = parts.month ?? 0
         if y > 0 { return m > 0 ? "\(y) yr \(m) mo" : "\(y) yr" }
         if m > 0 { return "\(m) mo" }

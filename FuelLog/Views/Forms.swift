@@ -266,13 +266,6 @@ struct VehicleForm: View {
                     Text("Tire sizes and pressures are on the sticker inside the driver's door.")
                 }
 
-                Section("Purchase") {
-                    OptionalDateRow("Purchased", symbol: "calendar", date: $info.purchaseDate)
-                    NumberField("Price", symbol: "dollarsign.circle", value: $info.purchasePrice,
-                                format: .number, prompt: Text("$0"))
-                        .decimalKeyboard()
-                }
-
                 Section("Notes") {
                     TextField("Notes", text: $vehicle.notes, prompt: Text("Anything else worth remembering"), axis: .vertical)
                 }

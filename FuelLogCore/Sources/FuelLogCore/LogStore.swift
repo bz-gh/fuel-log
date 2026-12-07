@@ -31,6 +31,8 @@ public final class LogStore {
     public private(set) var fuelEntries: [FuelEntry] = []
     public private(set) var services: [ServiceRecord] = []
     public private(set) var reminders: [ServiceReminder] = []
+    /// Newest first.
+    public private(set) var events: [VehicleEvent] = []
     /// Goes up on every change, local or from iCloud, so the app can react (e.g. reschedule notifications).
     public private(set) var changeCount = 0
     public private(set) var location: Location = .loading
@@ -59,6 +61,7 @@ public final class LogStore {
         case service = "Service"
         case photos = "Photos"
         case reminders = "Reminders"
+        case events = "Events"
     }
 
     public init() {}
@@ -116,6 +119,15 @@ public final class LogStore {
         fuelEntries.filter { $0.vehicleID == vehicleID }
     }
 
+    public func events(for vehicleID: UUID) -> [VehicleEvent] {
+        events.filter { $0.vehicleID == vehicleID }
+    }
+
+    /// The most recent event of a kind, e.g. when a car was bought.
+    public func event(_ kind: VehicleEvent.Kind, for vehicleID: UUID) -> VehicleEvent? {
+        events.first { $0.vehicleID == vehicleID && $0.kind == kind }
+    }
+
     public func reminders(for vehicleID: UUID) -> [ServiceReminder] {
         reminders.filter { $0.vehicleID == vehicleID }.sorted { $0.item < $1.item }
     }
@@ -168,6 +180,24 @@ public final class LogStore {
         write(r, folder: .reminders, id: r.id)
     }
 
+    /// Saves an event. Logging a sale also marks the car as sold.
+    public func save(_ event: VehicleEvent) {
+        var e = event
+        e.modifiedAt = .now
+        upsert(e, into: &events)
+        sortAll()
+        write(e, folder: .events, id: e.id)
+        if e.kind == .sold, var v = vehicle(e.vehicleID), v.status != .sold {
+            v.status = .sold
+            save(v)
+        }
+    }
+
+    public func delete(_ event: VehicleEvent) {
+        events.removeAll { $0.id == event.id }
+        remove(folder: .events, id: event.id)
+    }
+
     public func delete(_ reminder: ServiceReminder) {
         reminders.removeAll { $0.id == reminder.id }
         remove(folder: .reminders, id: reminder.id)
@@ -199,6 +229,7 @@ public final class LogStore {
         for e in fuelEntries(for: vehicle.id) { delete(e) }
         for r in services(for: vehicle.id) { delete(r) }
         for r in reminders(for: vehicle.id) { delete(r) }
+        for e in events(for: vehicle.id) { delete(e) }
         if let photo = vehicle.photoID { removeFile(photoFile(photo)) }
         vehicles.removeAll { $0.id == vehicle.id }
         remove(folder: .vehicles, id: vehicle.id)
@@ -297,6 +328,7 @@ public final class LogStore {
         var fuel: [FuelEntry] = []
         var services: [ServiceRecord] = []
         var reminders: [ServiceReminder] = []
+        var events: [VehicleEvent] = []
         var errors: [String] = []
     }
 
@@ -309,12 +341,14 @@ public final class LogStore {
         fuelEntries = snapshot.fuel
         services = snapshot.services
         reminders = snapshot.reminders
+        events = snapshot.events
         photoRevision += 1
         changeCount += 1
         sortAll()
         if let first = snapshot.errors.first {
             lastError = snapshot.errors.count == 1 ? first : "\(first) (and \(snapshot.errors.count - 1) more)"
         }
+        movePurchaseInfoToEvents()
         let removed = removeImportDuplicates()
         if removed > 0 {
             notice = "Removed \(removed) duplicate record\(removed == 1 ? "" : "s") left by importing the same file twice."
@@ -322,6 +356,23 @@ public final class LogStore {
         if !isLoaded, location != .loading,
            location != .iCloud || !vehicles.isEmpty || (gathered && cloudVehicleFiles == 0) {
             isLoaded = true
+        }
+    }
+
+    /// Purchase date and price briefly lived in Vehicle Details; they're a Purchased event now.
+    private func movePurchaseInfoToEvents() {
+        for var v in vehicles {
+            guard var info = v.info, info.purchaseDate != nil || info.purchasePrice != nil else { continue }
+            if event(.purchased, for: v.id) == nil {
+                // A fixed ID, so two devices migrating at once make the same event, not two.
+                let id = UUID(uuidString: "00000000-0000-4000-8000-" + String(v.id.uuidString.suffix(12))) ?? UUID()
+                save(VehicleEvent(id: id, vehicleID: v.id, date: info.purchaseDate ?? v.modifiedAt, kind: .purchased,
+                                  amount: info.purchasePrice))
+            }
+            info.purchaseDate = nil
+            info.purchasePrice = nil
+            v.info = info.isEmpty ? nil : info
+            save(v)
         }
     }
 
@@ -360,6 +411,10 @@ public final class LogStore {
             for var r in services where mergedInto[r.vehicleID] != nil {
                 r.vehicleID = mergedInto[r.vehicleID]!
                 save(r)
+            }
+            for var e in events where mergedInto[e.vehicleID] != nil {
+                e.vehicleID = mergedInto[e.vehicleID]!
+                save(e)
             }
             for var r in reminders where mergedInto[r.vehicleID] != nil {
                 r.vehicleID = mergedInto[r.vehicleID]!
@@ -426,6 +481,7 @@ public final class LogStore {
         s.fuel = read(.fuel, as: FuelEntry.self)
         s.services = read(.service, as: ServiceRecord.self)
         s.reminders = read(.reminders, as: ServiceReminder.self)
+        s.events = read(.events, as: VehicleEvent.self)
         return s
     }
 
@@ -543,6 +599,7 @@ public final class LogStore {
         }
         fuelEntries.sort { ($0.date, $0.odometer) > ($1.date, $1.odometer) }
         services.sort { $0.date > $1.date }
+        events.sort { $0.date > $1.date }
     }
 
     nonisolated private static let encoder: JSONEncoder = {
