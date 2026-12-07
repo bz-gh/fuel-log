@@ -130,6 +130,8 @@ struct HomeView: View {
                     }
                 }
             } label: { label() }
+            // iOS flips menus opened near the bottom of the screen; keep owned cars on top.
+            .menuOrder(.fixed)
         }
     }
 
