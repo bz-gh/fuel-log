@@ -33,7 +33,7 @@
 	     The key must match ICLOUD_CONTAINER in project.yml. -->
 	<key>NSUbiquitousContainers</key>
 	<dict>
-		<key>iCloud.com.example.FuelLog</key>
+		<key>iCloud.com.brianzandy.FuelLog</key>
 		<dict>
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key><true/>
 			<key>NSUbiquitousContainerName</key><string>Fuel Log</string>

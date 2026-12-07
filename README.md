@@ -54,17 +54,15 @@ Still needed, outside the code:
    keywords, age rating, and screenshots (6.9" iPhone, 13" iPad, Mac).
 3. Archive with Product › Archive for "Any iOS Device" and for "My Mac", and upload.
 
-## Before running on a real device
+## Identifiers
 
-1. Set `DEVELOPMENT_TEAM` in `project.yml` to your team ID.
-2. Change `com.example.FuelLog` and `iCloud.com.example.FuelLog` to IDs of your
-   own, in `project.yml` **and** in the `NSUbiquitousContainers` key in
-   `FuelLog/Info.plist`.
-3. `xcodegen generate`, open `FuelLog.xcodeproj`, and run. Automatic signing
-   registers the iCloud container.
+- Team: `26H5ZKHUMW`
+- Bundle ID: `com.brianzandy.FuelLog` (iPhone, iPad and Mac share it: one app, universal purchase)
+- iCloud container: `iCloud.com.brianzandy.FuelLog` (also the `NSUbiquitousContainers` key in
+  `FuelLog/Info.plist`; the two must match)
 
-For test runs, set `FUELLOG_LOCAL=1` in the scheme's environment to keep data out of
-iCloud Drive, and `FUELLOG_IMPORT=/path/to/export.csv` to import at launch (Debug only).
+Run `xcodegen generate`, open `FuelLog.xcodeproj`, and run. With automatic signing, Xcode
+registers the App ID and iCloud container the first time.
 
 ## Importing and exporting
 

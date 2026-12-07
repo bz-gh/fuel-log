@@ -1,6 +1,6 @@
 name: FuelLog
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: com.brianzandy
   deploymentTarget:
     iOS: "18.0"
     macOS: "15.0"
@@ -9,11 +9,10 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    # Set your Apple Developer team, then make this container ID unique to you
-    # (e.g. iCloud.com.yourname.FuelLog) and change it in FuelLog/Info.plist too.
-    DEVELOPMENT_TEAM: ""
-    PRODUCT_BUNDLE_IDENTIFIER: com.example.FuelLog
-    ICLOUD_CONTAINER: iCloud.com.example.FuelLog
+    # The iCloud container must match the NSUbiquitousContainers key in FuelLog/Info.plist.
+    DEVELOPMENT_TEAM: 26H5ZKHUMW
+    PRODUCT_BUNDLE_IDENTIFIER: com.brianzandy.FuelLog
+    ICLOUD_CONTAINER: iCloud.com.brianzandy.FuelLog
 packages:
   FuelLogCore:
     path: FuelLogCore
