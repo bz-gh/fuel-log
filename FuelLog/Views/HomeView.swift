@@ -155,11 +155,13 @@ struct HomeView: View {
 
     private var recentActivity: [ActivityItem] {
         let byID = Dictionary(uniqueKeysWithValues: store.vehicles.map { ($0.id, $0) })
+        let nameCounts = Dictionary(grouping: store.vehicles, by: \.name).mapValues(\.count)
+        func label(_ v: Vehicle) -> String { (nameCounts[v.name] ?? 0) > 1 ? v.displayName : v.name }
         let fuel = store.fuelEntries.prefix(8).compactMap { e in
-            byID[e.vehicleID].map { ActivityItem(id: e.id, vehicle: $0, date: e.date, kind: .fuel(e)) }
+            byID[e.vehicleID].map { ActivityItem(id: e.id, vehicle: $0, date: e.date, kind: .fuel(e), label: label($0)) }
         }
         let service = store.services.prefix(8).compactMap { r in
-            byID[r.vehicleID].map { ActivityItem(id: r.id, vehicle: $0, date: r.date, kind: .service(r)) }
+            byID[r.vehicleID].map { ActivityItem(id: r.id, vehicle: $0, date: r.date, kind: .service(r), label: label($0)) }
         }
         return Array((fuel + service).sorted { $0.date > $1.date }.prefix(6))
     }
@@ -445,8 +447,19 @@ struct SpendCard: View {
                             AxisValueLabel { Text(Fmt.money(value.as(Double.self)).replacingOccurrences(of: ".00", with: "")) }
                         }
                     }
-                    .chartLegend(cars.count > 1 ? .visible : .hidden)
+                    .chartLegend(.hidden)
                     .frame(height: 180)
+                    if cars.count > 1 {
+                        // Wraps onto more lines instead of running off the card.
+                        FlowLayout(spacing: 10) {
+                            ForEach(cars) { v in
+                                HStack(spacing: 5) {
+                                    Circle().fill(Theme.color(for: v)).frame(width: 8, height: 8)
+                                    Text(v.displayName).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -461,6 +474,8 @@ struct ActivityItem: Identifiable {
     let vehicle: Vehicle
     let date: Date
     let kind: Kind
+    /// The car's name, with its year only when another car has the same name.
+    var label: String
 }
 
 struct ActivityRow: View {
@@ -477,7 +492,7 @@ struct ActivityRow: View {
                             in: .rect(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text("\(item.vehicle.name) · \(item.date.formatted(.dateTime.month(.abbreviated).day()))")
+                Text("\(item.label) · \(when)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -491,6 +506,13 @@ struct ActivityRow: View {
         .padding(.vertical, 10)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    /// "Dec 6", or "Dec 28, 2025" outside the current year.
+    private var when: String {
+        let sameYear = Calendar.current.isDate(item.date, equalTo: .now, toGranularity: .year)
+        return sameYear ? item.date.formatted(.dateTime.month(.abbreviated).day())
+                        : item.date.formatted(.dateTime.month(.abbreviated).day().year())
     }
 
     private var symbol: String {

@@ -33,6 +33,8 @@ struct ContentView: View {
     private var isLoading: Bool { !store.isLoaded && store.vehicles.isEmpty }
 
     var body: some View {
+        // Before any child view draws, so every car gets its own colour everywhere.
+        let _ = Theme.assignColors(store.vehicles, firstLogged: firstLogged)
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
             List(selection: $selection) {
                 if !store.vehicles.isEmpty && !selecting {
@@ -177,6 +179,15 @@ struct ContentView: View {
                presenting: store.notice) { _ in
             Button("OK") { store.notice = nil }
         } message: { Text($0) }
+    }
+
+    /// The date of each car's oldest fill-up.
+    private var firstLogged: [UUID: Date] {
+        var first: [UUID: Date] = [:]
+        for e in store.fuelEntries where e.date < (first[e.vehicleID] ?? .distantFuture) {
+            first[e.vehicleID] = e.date
+        }
+        return first
     }
 
     private var deleteTitle: String {

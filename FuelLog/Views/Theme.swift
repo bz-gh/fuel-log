@@ -10,10 +10,37 @@ enum Theme {
         .blue, .teal, .orange, .pink, .indigo, .green, .purple, .red, .brown,
     ]
 
-    /// A stable colour per vehicle, derived from its ID so every device agrees.
+    /// Colours handed out by `assignColors`, so no two cars share one while the palette lasts.
+    nonisolated(unsafe) private static var assigned: [UUID: Color] = [:]
+
+    /// A vehicle's colour: its own preferred colour (from its ID, so every device agrees), or the
+    /// next free one if an older car already has that colour.
     static func color(for vehicle: Vehicle) -> Color {
+        assigned[vehicle.id] ?? palette[preferredIndex(vehicle)]
+    }
+
+    /// Hands out colours across the whole garage. Cars logged longest ago choose first, so adding a
+    /// car never changes the colour of one you already have.
+    static func assignColors(_ vehicles: [Vehicle], firstLogged: [UUID: Date]) {
+        let order = vehicles.sorted {
+            (firstLogged[$0.id] ?? .distantFuture, $0.id.uuidString) < (firstLogged[$1.id] ?? .distantFuture, $1.id.uuidString)
+        }
+        var used = Set<Int>()
+        var map: [UUID: Color] = [:]
+        for v in order {
+            var i = preferredIndex(v)
+            if used.count < palette.count {
+                while used.contains(i) { i = (i + 1) % palette.count }
+            }
+            used.insert(i)
+            map[v.id] = palette[i]
+        }
+        assigned = map
+    }
+
+    private static func preferredIndex(_ vehicle: Vehicle) -> Int {
         let sum = withUnsafeBytes(of: vehicle.id.uuid) { $0.reduce(0) { $0 &+ Int($1) } }
-        return palette[sum % palette.count]
+        return sum % palette.count
     }
 
     static func symbol(for vehicle: Vehicle) -> String {
