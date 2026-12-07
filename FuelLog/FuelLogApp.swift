@@ -28,8 +28,13 @@ struct FuelLogApp: App {
                 .preferredColorScheme(appearance.colorScheme)
                 .task {
                     #if DEBUG
-                    // FUELLOG_LOCAL=1 keeps test runs out of iCloud Drive.
-                    await store.start(useICloud: ProcessInfo.processInfo.environment["FUELLOG_LOCAL"] == nil)
+                    // FUELLOG_ROOT=/some/folder uses that folder; FUELLOG_LOCAL=1 keeps test runs out of iCloud Drive.
+                    let env = ProcessInfo.processInfo.environment
+                    if let root = env["FUELLOG_ROOT"] {
+                        await store.open(root: URL(fileURLWithPath: root))
+                    } else {
+                        await store.start(useICloud: env["FUELLOG_LOCAL"] == nil)
+                    }
                     #else
                     await store.start()
                     #endif
@@ -42,7 +47,12 @@ struct FuelLogApp: App {
                     #endif
                 }
         }
-        .commands { AppMenuCommands(commands: commands) }
+        .commands {
+            AppMenuCommands(commands: commands)
+            #if DEBUG && os(macOS)
+            DebugCommands()
+            #endif
+        }
         .defaultSize(width: 1100, height: 760)
     }
 }

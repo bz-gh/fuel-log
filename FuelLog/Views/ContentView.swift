@@ -50,9 +50,20 @@ struct ContentView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { SyncStatusView() }
+            .safeAreaInset(edge: .bottom) {
+                if !Self.screenshotMode { SyncStatusView() }
+            }
+            #if os(macOS)
+            // Window snapshots can't draw the translucent sidebar, so screenshot mode uses a solid one.
+            .scrollContentBackground(Self.screenshotMode ? .hidden : .automatic)
+            .background {
+                if Self.screenshotMode {
+                    Color(nsColor: .underPageBackgroundColor).ignoresSafeArea()
+                }
+            }
+            #endif
             .navigationTitle("Fuel Log")
-            .navigationSplitViewColumnWidth(min: 280, ideal: 330, max: 420)
+            .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 440)
             .toolbar {
                 #if os(iOS)
                 ToolbarItem(placement: .topBarLeading) {
@@ -119,6 +130,16 @@ struct ContentView: View {
     }
 
     private func addVehicle() { newVehicle = Vehicle(name: "") }
+
+    /// Debug-only: FUELLOG_SCREENSHOTS=1 hides the storage footer, which only says
+    /// "On this device only" because the demo data isn't in iCloud.
+    static var screenshotMode: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["FUELLOG_SCREENSHOTS"] != nil
+        #else
+        false
+        #endif
+    }
 }
 
 struct VehicleRow: View {
