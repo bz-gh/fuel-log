@@ -42,6 +42,9 @@ Already in the project:
 - iPhone, iPad (all orientations, multitasking) and Mac; Mac category Utilities.
 - Version 1.0 (1): `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml`.
 
+Listing text, review notes and privacy answers: `AppStore/Listing.md`. Privacy policy,
+support and landing pages for GitHub Pages: `docs/`.
+
 Still needed, outside the code:
 
 1. A team, bundle ID and iCloud container (next section), then run on real devices with
