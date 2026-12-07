@@ -36,7 +36,8 @@ enum Theme {
         #if os(iOS)
         Color(uiColor: .secondarySystemGroupedBackground)
         #else
-        Color(nsColor: .controlBackgroundColor)
+        // The Mac's control colour matches the window in dark mode, so lift cards slightly instead.
+        Color.primary.opacity(0.06)
         #endif
     }
 
@@ -53,7 +54,7 @@ struct Card<Content: View>: View {
     var body: some View {
         content
             .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Theme.card, in: .rect(cornerRadius: 22, style: .continuous))
     }
 }

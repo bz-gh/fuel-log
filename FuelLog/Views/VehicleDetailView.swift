@@ -7,6 +7,12 @@ struct VehicleDetailView: View {
     let vehicle: Vehicle
     @State private var editingEntry: FuelEntry?
     @State private var editingVehicle: Vehicle?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isWide: Bool { sizeClass == .regular }
+    #else
+    private let isWide = true
+    #endif
 
     var body: some View {
         let entries = store.fuelEntries(for: vehicle.id)
@@ -19,16 +25,15 @@ struct VehicleDetailView: View {
             LazyVStack(spacing: 16) {
                 HeroCard(vehicle: vehicle, summary: summary, tint: tint)
 
-                ViewThatFits(in: .horizontal) {
+                if isWide {
                     HStack(alignment: .top, spacing: 16) {
-                        DashboardCard(summary: summary)
-                        RangeCard(summary: summary, entries: entries)
+                        DashboardCard(summary: summary).frame(maxHeight: .infinity, alignment: .top)
+                        RangeCard(summary: summary, entries: entries).frame(maxHeight: .infinity, alignment: .top)
                     }
-                    .frame(minWidth: 620)
-                    VStack(spacing: 16) {
-                        DashboardCard(summary: summary)
-                        RangeCard(summary: summary, entries: entries)
-                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    DashboardCard(summary: summary)
+                    RangeCard(summary: summary, entries: entries)
                 }
 
                 if tanks.count >= 2 {
@@ -47,7 +52,7 @@ struct VehicleDetailView: View {
             .frame(maxWidth: 860)
             .frame(maxWidth: .infinity)
             #if os(iOS)
-            .padding(.bottom, 72)
+            .padding(.bottom, isWide ? 0 : 72)
             #endif
         }
         .background(Theme.background)
@@ -55,25 +60,31 @@ struct VehicleDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            Button { addFillUp(after: entries.first) } label: {
-                Label("Log Fill-up", systemImage: "fuelpump.fill")
-                    .font(.headline)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 14)
+            if !isWide {
+                Button { addFillUp(after: entries.first) } label: {
+                    Label("Log Fill-up", systemImage: "fuelpump.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(tint)
+                .shadow(color: tint.opacity(0.35), radius: 12, y: 6)
+                .padding(.bottom, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(tint)
-            .shadow(color: tint.opacity(0.35), radius: 12, y: 6)
-            .padding(.bottom, 8)
         }
         #endif
         .toolbar {
-            #if os(macOS)
-            ToolbarItem(placement: .primaryAction) {
-                Button("Log Fill-up", systemImage: "fuelpump") { addFillUp(after: entries.first) }
+            if isWide {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { addFillUp(after: entries.first) } label: {
+                        Label("Log Fill-up", systemImage: "fuelpump.fill").labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(tint)
+                }
             }
-            #endif
             ToolbarItem {
                 Button("Edit Vehicle", systemImage: "slider.horizontal.3") { editingVehicle = vehicle }
             }

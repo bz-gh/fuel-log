@@ -46,9 +46,7 @@ struct ContentView: View {
             }
             .safeAreaInset(edge: .bottom) { SyncStatusView() }
             .navigationTitle("Fuel Log")
-            #if os(macOS)
-            .navigationSplitViewColumnWidth(min: 240, ideal: 280)
-            #endif
+            .navigationSplitViewColumnWidth(min: 280, ideal: 330, max: 420)
             .toolbar {
                 ToolbarItem {
                     Menu {
@@ -65,7 +63,22 @@ struct ContentView: View {
             if let vehicle = store.vehicle(selection) {
                 VehicleDetailView(vehicle: vehicle)
             } else {
-                ContentUnavailableView("Select a Vehicle", systemImage: "fuelpump")
+                VStack(spacing: 16) {
+                    Image(systemName: "fuelpump.fill")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 96, height: 96)
+                        .background(Theme.accent.gradient, in: .rect(cornerRadius: 26, style: .continuous))
+                        .shadow(color: Theme.accent.opacity(0.3), radius: 16, y: 8)
+                    Text("Pick a vehicle").font(.title2.weight(.bold))
+                    Text("See real MPG, how honest the trip computer is, and every fill-up.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.background)
             }
         }
         .sheet(item: $newVehicle) { v in
@@ -119,7 +132,7 @@ struct VehicleRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(vehicle.displayName)
                     .font(.body.weight(.medium))
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Text(subtitle(entries))
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -11,7 +11,12 @@ struct FuelLogApp: App {
                 .environment(store)
                 .tint(Theme.accent)
                 .task {
+                    #if DEBUG
+                    // FUELLOG_LOCAL=1 keeps test runs out of iCloud Drive.
+                    await store.start(useICloud: ProcessInfo.processInfo.environment["FUELLOG_LOCAL"] == nil)
+                    #else
                     await store.start()
+                    #endif
                     #if DEBUG
                     // Debug convenience: FUELLOG_IMPORT=/path/to/export.csv imports at launch.
                     if let path = ProcessInfo.processInfo.environment["FUELLOG_IMPORT"],

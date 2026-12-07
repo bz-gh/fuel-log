@@ -51,7 +51,11 @@ public final class LogStore {
         guard location == .loading else { return }
         let (url, loc) = await Task.detached { () -> (URL, Location) in
             let fm = FileManager.default
-            if useICloud, let container = fm.url(forUbiquityContainerIdentifier: nil) {
+            // Ask for the container named in Info.plist rather than "any", so a build without
+            // the iCloud entitlement can't end up writing somewhere unexpected.
+            let containerID = (Bundle.main.object(forInfoDictionaryKey: "NSUbiquitousContainers")
+                               as? [String: Any])?.keys.first
+            if useICloud, let containerID, let container = fm.url(forUbiquityContainerIdentifier: containerID) {
                 return (container.appending(path: "Documents"), .iCloud)
             }
             let reason = fm.ubiquityIdentityToken == nil
