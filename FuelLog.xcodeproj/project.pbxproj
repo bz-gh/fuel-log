@@ -8,8 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05933928E604411BDEF328E2 /* FuelLogApp.swift */; };
+		21DA13301FDC7CBF20402CDB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */; };
 		652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9FFDE4B10636EC29D0F85D /* Theme.swift */; };
 		7A80544238149AD303E15AE3 /* Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3525456F7517871618E33D79 /* Photos.swift */; };
+		7E20C7D9090366D59575ACDE /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F979DCF3C225A5C910BE7AD1 /* Settings.swift */; };
 		952F3DC0CD713794907B8608 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2575DB878A89EEE88C28951A /* ContentView.swift */; };
 		B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */; };
 		D419E3B0604EAE56B187A20F /* Forms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F81ABF689E08549A8978C9 /* Forms.swift */; };
@@ -28,7 +30,9 @@
 		3525456F7517871618E33D79 /* Photos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Photos.swift; sourceTree = "<group>"; };
 		3FEC686D14D04131FD93E725 /* FuelLogCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FuelLogCore; path = FuelLogCore; sourceTree = SOURCE_ROOT; };
 		8C9FFDE4B10636EC29D0F85D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E50D8D283E4B542C76F7E189 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
+		F979DCF3C225A5C910BE7AD1 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,6 +61,7 @@
 			children = (
 				0F074594BD733D8E9975E6E3 /* Assets.xcassets */,
 				05933928E604411BDEF328E2 /* FuelLogApp.swift */,
+				9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */,
 				617AD9B4A3CC789D6DA3A71E /* Views */,
 			);
 			path = FuelLog;
@@ -69,6 +74,7 @@
 				27F81ABF689E08549A8978C9 /* Forms.swift */,
 				3525456F7517871618E33D79 /* Photos.swift */,
 				E50D8D283E4B542C76F7E189 /* Reminders.swift */,
+				F979DCF3C225A5C910BE7AD1 /* Settings.swift */,
 				8C9FFDE4B10636EC29D0F85D /* Theme.swift */,
 				10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */,
 			);
@@ -157,6 +163,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D544721FCEB4E1B617FF1014 /* Assets.xcassets in Resources */,
+				21DA13301FDC7CBF20402CDB /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -172,6 +179,7 @@
 				19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */,
 				7A80544238149AD303E15AE3 /* Photos.swift in Sources */,
 				F865B4B959D32087CBD3BEA4 /* Reminders.swift in Sources */,
+				7E20C7D9090366D59575ACDE /* Settings.swift in Sources */,
 				652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */,
 				B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */,
 			);

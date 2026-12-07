@@ -225,7 +225,7 @@ public final class LogStore {
 
         var idMap: [UUID: UUID] = [:]
         for v in result.vehicles {
-            if let existing = vehicles.first(where: { $0.importKey != nil && $0.importKey == v.importKey }) {
+            if let existing = vehicles.first(where: { $0.id == v.id || ($0.importKey != nil && $0.importKey == v.importKey) }) {
                 idMap[v.id] = existing.id
             } else {
                 save(v)
@@ -233,7 +233,9 @@ public final class LogStore {
             }
         }
 
-        var seen = Set(fuelEntries.compactMap(\.importKey) + services.compactMap(\.importKey))
+        // Anything already here (by import key, or by ID for Fuel Log's own exports) is skipped.
+        var seen = Set(fuelEntries.compactMap(\.importKey) + services.compactMap(\.importKey)
+                       + fuelEntries.map { "fuellog|\($0.id.uuidString)" } + services.map { "fuellog|\($0.id.uuidString)" })
         for var e in result.fuel {
             guard let key = e.importKey, seen.insert(key).inserted else { summary.duplicatesSkipped += 1; continue }
             e.vehicleID = idMap[e.vehicleID] ?? e.vehicleID
@@ -247,6 +249,11 @@ public final class LogStore {
             summary.servicesAdded += 1
         }
         return summary
+    }
+
+    /// The whole log as a Fuelly-style CSV (see `FuellyExporter`).
+    public func exportCSV() -> String {
+        FuellyExporter.csv(vehicles: vehicles, fuel: fuelEntries, services: services)
     }
 
     /// Waits until queued writes have reached disk.
@@ -429,14 +436,14 @@ public final class LogStore {
         services.sort { $0.date > $1.date }
     }
 
-    nonisolated(unsafe) private static let encoder: JSONEncoder = {
+    nonisolated private static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.dateEncodingStrategy = .iso8601
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         return e
     }()
 
-    nonisolated(unsafe) private static let decoder: JSONDecoder = {
+    nonisolated private static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
         return d

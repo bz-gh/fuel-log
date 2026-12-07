@@ -38,7 +38,7 @@ struct RemindersCard: View {
                             store.save(ServiceReminder(vehicleID: vehicle.id))
                             ReminderNotifier.requestPermission()
                         } label: {
-                            Label("Remind Me About Oil Changes", systemImage: "bell.fill")
+                            Label("Oil Change Reminder", systemImage: "bell.fill")
                                 .font(.subheadline.weight(.semibold))
                         }
                         .buttonStyle(.borderedProminent)
@@ -296,6 +296,7 @@ struct ReminderForm: View {
                 }
             }
         }
+        .tint(tint)
         .sheetFrame()
     }
 }

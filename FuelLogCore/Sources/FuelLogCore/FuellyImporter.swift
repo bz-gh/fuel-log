@@ -91,20 +91,24 @@ public enum FuellyImporter {
                 vehicleID = id
             } else {
                 let parsed = parseVehicleName(rawVehicle)
-                let v = Vehicle(name: parsed.name, year: parsed.year, status: parsed.status, importKey: rawVehicle)
+                // Files exported by Fuel Log carry the original IDs, so a restore lines up exactly.
+                let v = Vehicle(id: UUID(uuidString: col("Vehicle ID")) ?? UUID(), name: parsed.name,
+                                year: parsed.year, status: parsed.status, importKey: rawVehicle)
                 vehicleIDs[rawVehicle] = v.id
                 result.vehicles.append(v)
                 vehicleID = v.id
             }
 
             let odometer = number(col("Odometer"))
-            let key = "fuelly|\(rawVehicle)|\(col("Date")) \(col("Time"))|\(col("Odometer"))|\(col("Type"))"
+            let ownID = UUID(uuidString: col("Fuel Log ID"))
+            let key = ownID.map { "fuellog|\($0.uuidString)" }
+                ?? "fuelly|\(rawVehicle)|\(col("Date")) \(col("Time"))|\(col("Odometer"))|\(col("Type"))"
             let place = col("Location").isEmpty ? col("Gas Brand") : col("Location")
 
             if col("Type").caseInsensitiveCompare("Service") == .orderedSame {
                 let items = col("Services").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                 result.services.append(ServiceRecord(
-                    vehicleID: vehicleID, date: date, odometer: odometer, cost: number(col("Total Cost")),
+                    id: ownID ?? UUID(), vehicleID: vehicleID, date: date, odometer: odometer, cost: number(col("Total Cost")),
                     items: items, location: place, notes: col("Notes"), importKey: key))
                 continue
             }
@@ -114,10 +118,10 @@ public enum FuellyImporter {
                 continue
             }
 
-            // A note that is only a number is a trip-computer MPG reading.
+            // Fuel Log's own column first; otherwise a note that is only a number is a trip-computer reading.
             var notes = col("Notes")
-            var dashboard: Double?
-            if let value = Double(notes), (5...150).contains(value) {
+            var dashboard = number(col("Dashboard MPG"))
+            if dashboard == nil, let value = Double(notes), (5...150).contains(value) {
                 dashboard = value
                 notes = ""
             }
@@ -128,7 +132,7 @@ public enum FuellyImporter {
             }
 
             result.fuel.append(FuelEntry(
-                vehicleID: vehicleID, date: date, odometer: odometer, gallons: gallons,
+                id: ownID ?? UUID(), vehicleID: vehicleID, date: date, odometer: odometer, gallons: gallons,
                 pricePerGallon: number(col("Cost/Gallon")), totalCost: number(col("Total Cost")),
                 fill: fillCol == "partial" ? .partial : .full,
                 missedPrevious: fillCol == "reset",

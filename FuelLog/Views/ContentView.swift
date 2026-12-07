@@ -1,14 +1,22 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import FuelLogCore
 
 struct ContentView: View {
     @Environment(LogStore.self) private var store
+    @Environment(AppCommands.self) private var commands
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isCompact: Bool { sizeClass == .compact }
+    #else
+    private let isCompact = false
+    #endif
     @State private var selection: Vehicle.ID?
-    @State private var showingImporter = false
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var showingSettings = false
     @State private var newVehicle: Vehicle?
-    @State private var importSummary: LogStore.ImportSummary?
-    @State private var importError: String?
+
+    private var isEmpty: Bool { store.location != .loading && store.vehicles.isEmpty }
 
     var body: some View {
         NavigationSplitView {
@@ -33,14 +41,12 @@ struct ContentView: View {
                 }
             }
             .overlay {
-                if store.location != .loading && store.vehicles.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Vehicles", systemImage: "car")
-                    } description: {
-                        Text("Add a vehicle, or bring in your history from a Fuelly / GasBuddy CSV export.")
-                    } actions: {
-                        Button("Import CSV…") { showingImporter = true }
-                        Button("Add Vehicle") { newVehicle = Vehicle(name: "") }
+                if isEmpty {
+                    if isCompact {
+                        WelcomeView(onAdd: addVehicle, onImport: { importing = true })
+                    } else {
+                        ContentUnavailableView("No Vehicles Yet", systemImage: "car",
+                                               description: Text("Add a vehicle to get started."))
                     }
                 }
             }
@@ -48,11 +54,16 @@ struct ContentView: View {
             .navigationTitle("Fuel Log")
             .navigationSplitViewColumnWidth(min: 280, ideal: 330, max: 420)
             .toolbar {
+                #if os(iOS)
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                }
+                #endif
                 ToolbarItem {
                     Menu {
-                        Button("Add Vehicle", systemImage: "car") { newVehicle = Vehicle(name: "") }
+                        Button("Add Vehicle", systemImage: "car") { addVehicle() }
                         Button("Import Fuelly / GasBuddy CSV…", systemImage: "square.and.arrow.down") {
-                            showingImporter = true
+                            importing = true
                         }
                     } label: {
                         Label("Add", systemImage: "plus")
@@ -62,14 +73,17 @@ struct ContentView: View {
         } detail: {
             if let vehicle = store.vehicle(selection) {
                 VehicleDetailView(vehicle: vehicle)
+            } else if isEmpty {
+                WelcomeView(onAdd: addVehicle, onImport: { importing = true })
             } else {
                 VStack(spacing: 16) {
                     Image(systemName: "fuelpump.fill")
                         .font(.system(size: 44, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 96, height: 96)
-                        .background(Theme.accent.gradient, in: .rect(cornerRadius: 26, style: .continuous))
+                        .background(Theme.panel(Theme.accent), in: .rect(cornerRadius: 26, style: .continuous))
                         .shadow(color: Theme.accent.opacity(0.3), radius: 16, y: 8)
+                        .accessibilityHidden(true)
                     Text("Pick a vehicle").font(.title2.weight(.bold))
                     Text("See real MPG, how honest the trip computer is, and every fill-up.")
                         .font(.callout)
@@ -84,45 +98,27 @@ struct ContentView: View {
         .sheet(item: $newVehicle) { v in
             VehicleForm(vehicle: v, isNew: true) { selection = $0.id }
         }
+        .sheet(isPresented: $showingSettings) { SettingsView() }
+        .dataTransfer(importing: $importing, exporting: $exporting)
+        .onChange(of: commands.request) { _, request in
+            switch request?.kind {
+            case .newVehicle: addVehicle()
+            case .importCSV: importing = true
+            case .exportCSV: exporting = true
+            default: break
+            }
+        }
         .task(id: store.changeCount) {
             // Debounced: imports and iCloud syncs change many records at once.
             try? await Task.sleep(for: .seconds(1))
             await ReminderNotifier.reschedule(store)
         }
-        .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
-            runImport(result)
-        }
-        .alert("Import Complete", isPresented: .constant(importSummary != nil), presenting: importSummary) { _ in
-            Button("OK") { importSummary = nil }
-        } message: { s in
-            Text(importMessage(s))
-        }
-        .alert("Import Failed", isPresented: .constant(importError != nil), presenting: importError) { _ in
-            Button("OK") { importError = nil }
-        } message: { Text($0) }
         .alert("Storage Problem", isPresented: .constant(store.lastError != nil), presenting: store.lastError) { _ in
             Button("OK") { store.lastError = nil }
         } message: { Text($0) }
     }
 
-    private func runImport(_ result: Result<URL, Error>) {
-        do {
-            let url = try result.get()
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let text = try String(contentsOf: url, encoding: .utf8)
-            importSummary = try store.importFuelly(text)
-        } catch {
-            importError = error.localizedDescription
-        }
-    }
-
-    private func importMessage(_ s: LogStore.ImportSummary) -> String {
-        var lines = ["Added \(s.vehiclesAdded) vehicles, \(s.fuelAdded) fill-ups and \(s.servicesAdded) service records."]
-        if s.duplicatesSkipped > 0 { lines.append("Skipped \(s.duplicatesSkipped) already imported.") }
-        if !s.warnings.isEmpty { lines.append("\nCheck these:\n" + s.warnings.joined(separator: "\n")) }
-        return lines.joined(separator: "\n")
-    }
+    private func addVehicle() { newVehicle = Vehicle(name: "") }
 }
 
 struct VehicleRow: View {
@@ -165,6 +161,7 @@ struct VehicleRow: View {
         }
         .padding(.vertical, 3)
         .opacity(vehicle.status == .sold ? 0.7 : 1)
+        .accessibilityElement(children: .combine)
     }
 
     private func subtitle(_ entries: [FuelEntry]) -> String {
@@ -199,7 +196,8 @@ struct YearOverview: View {
         }
         .padding(14)
         .foregroundStyle(.white)
-        .background(Theme.accent.gradient, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(Theme.panel(Theme.accent), in: .rect(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private func metric(_ value: String, _ label: String) -> some View {

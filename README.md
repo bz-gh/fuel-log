@@ -31,6 +31,26 @@ conflict; if the same record is edited in two places, the newest copy wins.
 Without iCloud (signed out, or an unsigned build) the app keeps data on the
 device and says so at the bottom of the sidebar.
 
+## Releasing to the App Store
+
+Already in the project:
+
+- Light, dark and tinted iOS app icons, and a Mac icon in the standard rounded shape.
+- `FuelLog/PrivacyInfo.xcprivacy`: no tracking, no data collected; declares UserDefaults
+  (appearance setting) and file timestamps (iCloud conflict resolution).
+- `ITSAppUsesNonExemptEncryption = NO` in Info.plist, so no export-compliance questions.
+- iPhone, iPad (all orientations, multitasking) and Mac; Mac category Utilities.
+- Version 1.0 (1): `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml`.
+
+Still needed, outside the code:
+
+1. A team, bundle ID and iCloud container (next section), then run on real devices with
+   iCloud on and check that a fill-up on one shows up on another.
+2. In App Store Connect: the app record, a privacy policy URL (Fuel Log collects nothing,
+   so "Data Not Collected" in the privacy questionnaire), a support URL, description,
+   keywords, age rating, and screenshots (6.9" iPhone, 13" iPad, Mac).
+3. Archive with Product › Archive for "Any iOS Device" and for "My Mac", and upload.
+
 ## Before running on a real device
 
 1. Set `DEVELOPMENT_TEAM` in `project.yml` to your team ID.
@@ -43,7 +63,13 @@ device and says so at the bottom of the sidebar.
 For test runs, set `FUELLOG_LOCAL=1` in the scheme's environment to keep data out of
 iCloud Drive, and `FUELLOG_IMPORT=/path/to/export.csv` to import at launch (Debug only).
 
-## Importing
+## Importing and exporting
+
+**Settings › Export CSV…** (or File › Export CSV… on the Mac) writes the whole log in
+Fuelly's format with three extra columns (Dashboard MPG, Vehicle ID, Fuel Log ID).
+Importing that file restores it exactly, and importing it again adds nothing.
+
+## Importing from Fuelly
 
 Use **+ › Import Fuelly / GasBuddy CSV…**. Re-importing the same file is safe:
 rows already imported are skipped. A note that contains only a number (for

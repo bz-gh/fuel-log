@@ -16,6 +16,8 @@ struct VehicleDetailView: View {
     private let isWide = true
     #endif
 
+    @Environment(AppCommands.self) private var commands
+
     var body: some View {
         let entries = store.fuelEntries(for: vehicle.id)
         let tanks = Economy.tanks(entries)
@@ -105,6 +107,14 @@ struct VehicleDetailView: View {
             FillUpForm(entry: entry, isNew: !entries.contains { $0.id == entry.id })
         }
         .sheet(item: $editingVehicle) { VehicleForm(vehicle: $0, isNew: false) }
+        .onChange(of: commands.request) { _, request in
+            switch request?.kind {
+            case .logFillUp: addFillUp(after: entries.first)
+            case .logService: editingService = ServiceRecord(vehicleID: vehicle.id)
+            default: break
+            }
+        }
+        .tint(tint)
         .sheet(item: $editingReminder) { reminder in
             ReminderForm(reminder: reminder, isNew: !store.reminders.contains { $0.id == reminder.id })
         }
@@ -181,7 +191,7 @@ struct HeroCard: View {
         .frame(minHeight: vehicle.photoID == nil ? nil : 360, alignment: .bottom)
         .background {
             ZStack(alignment: .topTrailing) {
-                Rectangle().fill(tint.gradient)
+                Rectangle().fill(Theme.panel(tint))
                 if let photo = vehicle.photoID {
                     VehiclePhoto(photoID: photo, maxPixel: 1800)
                     // Darken the bottom so the numbers stay readable over any photo.
@@ -200,6 +210,7 @@ struct HeroCard: View {
             }
         }
         .clipShape(.rect(cornerRadius: 26, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private var statusText: String {
@@ -574,6 +585,7 @@ struct FillUpRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 
     private var details: String {

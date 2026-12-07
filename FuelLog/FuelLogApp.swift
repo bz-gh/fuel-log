@@ -4,12 +4,28 @@ import FuelLogCore
 @main
 struct FuelLogApp: App {
     @State private var store = LogStore()
+    @State private var commands = AppCommands()
+    @AppStorage("appearance") private var appearance = Appearance.system
 
     var body: some Scene {
+        mainWindow
+        #if os(macOS)
+        Settings {
+            SettingsView()
+                .environment(store)
+                .tint(Theme.accent)
+                .preferredColorScheme(appearance.colorScheme)
+        }
+        #endif
+    }
+
+    private var mainWindow: some Scene {
         WindowGroup {
             ContentView()
                 .environment(store)
+                .environment(commands)
                 .tint(Theme.accent)
+                .preferredColorScheme(appearance.colorScheme)
                 .task {
                     #if DEBUG
                     // FUELLOG_LOCAL=1 keeps test runs out of iCloud Drive.
@@ -26,6 +42,8 @@ struct FuelLogApp: App {
                     #endif
                 }
         }
+        .commands { AppMenuCommands(commands: commands) }
+        .defaultSize(width: 1100, height: 760)
     }
 }
 

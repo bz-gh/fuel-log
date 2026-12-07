@@ -41,6 +41,13 @@ enum Theme {
         #endif
     }
 
+    /// A deep diagonal gradient for big coloured panels. System colours get lighter in dark mode,
+    /// so mixing in black keeps white text on them readable in both appearances.
+    static func panel(_ color: Color) -> LinearGradient {
+        LinearGradient(colors: [color.mix(with: .black, by: 0.08), color.mix(with: .black, by: 0.38)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
     static func number(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
         .system(size: size, weight: weight, design: .rounded)
     }
@@ -91,13 +98,14 @@ struct VehicleBadge: View {
     var body: some View {
         let color = Theme.color(for: vehicle)
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(vehicle.status == .sold ? Color.gray.gradient : color.gradient)
+            .fill(Theme.panel(vehicle.status == .sold ? .gray : color))
             .frame(width: size, height: size)
             .overlay {
                 Image(systemName: Theme.symbol(for: vehicle))
                     .font(.system(size: size * 0.44, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
             .overlay {
                 if let photo = vehicle.photoID {
                     VehiclePhoto(photoID: photo, maxPixel: Int(size * 3))

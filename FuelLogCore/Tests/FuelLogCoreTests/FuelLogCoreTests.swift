@@ -244,3 +244,61 @@ private func pngData(_ image: CGImage) -> Data? {
     await third.open(root: dir)
     #expect(third.reminders.isEmpty)
 }
+
+@MainActor @Test func exportRoundTripsAndRestoresWithoutDuplicates() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    let dir2 = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir); try? FileManager.default.removeItem(at: dir2) }
+
+    let store = LogStore()
+    await store.open(root: dir)
+    try store.importFuelly(sample)
+    // A note with a comma and quotes, and a dashboard reading next to a real note, must survive.
+    var e = store.fuelEntries[0]
+    e.notes = "Road trip, \"highway\" mostly"
+    e.dashboardMPG = 31.4
+    store.save(e)
+    let csv = store.exportCSV()
+
+    let restored = LogStore()
+    await restored.open(root: dir2)
+    let summary = try restored.importFuelly(csv)
+    #expect(summary.vehiclesAdded == store.vehicles.count)
+    #expect(summary.fuelAdded == store.fuelEntries.count)
+    #expect(summary.servicesAdded == store.services.count)
+    #expect(Set(restored.vehicles.map(\.displayName)) == Set(store.vehicles.map(\.displayName)))
+    #expect(Set(restored.vehicles.map(\.status)) == Set(store.vehicles.map(\.status)))
+    let back = try #require(restored.fuelEntries.first { $0.id == e.id })
+    #expect(back.notes == e.notes)
+    #expect(back.dashboardMPG == 31.4)
+    for v in store.vehicles {
+        #expect(Economy.summary(restored.fuelEntries(for: v.id)).averageMPG
+                == Economy.summary(store.fuelEntries(for: v.id)).averageMPG)
+    }
+
+    // Restoring the same backup again, or into the original store, adds nothing.
+    #expect(try restored.importFuelly(csv).fuelAdded == 0)
+    let again = try store.importFuelly(csv)
+    #expect(again.vehiclesAdded == 0 && again.fuelAdded == 0 && again.servicesAdded == 0)
+}
+
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["FUELLY_CSV"] != nil))
+func realExportRoundTrips() async throws {
+    let text = try String(contentsOfFile: ProcessInfo.processInfo.environment["FUELLY_CSV"]!, encoding: .utf8)
+    let a = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    let b = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: a); try? FileManager.default.removeItem(at: b) }
+    let original = LogStore()
+    await original.open(root: a)
+    try original.importFuelly(text)
+    let restored = LogStore()
+    await restored.open(root: b)
+    try restored.importFuelly(original.exportCSV())
+    #expect(restored.vehicles.count == original.vehicles.count)
+    #expect(restored.fuelEntries.count == original.fuelEntries.count)
+    #expect(restored.services.count == original.services.count)
+    for v in original.vehicles {
+        let x = Economy.summary(original.fuelEntries(for: v.id)), y = Economy.summary(restored.fuelEntries(for: v.id))
+        #expect(x.averageMPG == y.averageMPG && x.totalCost == y.totalCost && x.dashboardTanks == y.dashboardTanks, "\(v.displayName)")
+    }
+}

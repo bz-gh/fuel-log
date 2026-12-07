@@ -45,7 +45,7 @@ struct FillUpForm: View {
                 Section {
                     LiveMPGHeader(preview: preview, isPartial: entry.fill == .partial, tint: tint)
                         .listRowInsets(EdgeInsets())
-                        .listRowBackground(Rectangle().fill(tint.gradient))
+                        .listRowBackground(Rectangle().fill(Theme.panel(tint)))
                 }
 
                 Section("Fill-up") {
@@ -70,7 +70,7 @@ struct FillUpForm: View {
                     .pickerStyle(.segmented)
                     .listRowSeparator(.hidden)
                     Toggle(isOn: $entry.missedPrevious) {
-                        Label("Missed logging the last fill-up", systemImage: "exclamationmark.arrow.circlepath")
+                        Label("Missed the last fill-up", systemImage: "exclamationmark.arrow.circlepath")
                     }
                 }
 
@@ -120,6 +120,7 @@ struct FillUpForm: View {
                 }
             }
         }
+        .tint(tint)
         .sheetFrame()
     }
 }
@@ -233,6 +234,7 @@ struct VehicleForm: View {
                 }
             }
         }
+        .tint(Theme.color(for: vehicle))
         .sheetFrame()
     }
 
@@ -254,7 +256,7 @@ struct VehicleForm: View {
         let tint = Theme.color(for: vehicle)
         return ZStack(alignment: .bottomTrailing) {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(tint.gradient)
+                .fill(Theme.panel(tint))
                 .overlay {
                     if let newPhoto, let image = PhotoProcessing.thumbnail(newPhoto, maxPixel: 1200) {
                         Image(decorative: image, scale: 1).resizable().scaledToFill()
@@ -386,6 +388,11 @@ struct LiveMPGHeader: View {
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
+        #if os(macOS)
+        // Mac forms ignore row backgrounds, so the banner draws its own.
+        .background(Theme.panel(tint), in: .rect(cornerRadius: 10, style: .continuous))
+        #endif
+        .accessibilityElement(children: .combine)
     }
 
     private var message: String {
@@ -511,6 +518,7 @@ struct ServiceForm: View {
                 }
             }
         }
+        .tint(tint)
         .sheetFrame()
     }
 
