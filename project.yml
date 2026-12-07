@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     # The iCloud container must match the NSUbiquitousContainers key in FuelLog/Info.plist.
     DEVELOPMENT_TEAM: 26H5ZKHUMW
     PRODUCT_BUNDLE_IDENTIFIER: com.brianzandy.FuelLog
