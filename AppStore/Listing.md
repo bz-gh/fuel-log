@@ -1,7 +1,7 @@
 # App Store listing: Fuel Log 1.0
 
 Copy each field into App Store Connect. Character limits are Apple's; the count after each
-field is this draft's length. Replace anything in [brackets].
+field is this draft's length.
 
 ---
 
@@ -78,16 +78,16 @@ trademarks or competitor names in keywords. Mentioning Fuelly import in the desc
 
 ## URLs
 
-- Support URL: **[https://yourname.github.io/fuel-log/support.html]**
-- Marketing URL (optional): **[https://yourname.github.io/fuel-log/]**
-- Privacy Policy URL: **[https://yourname.github.io/fuel-log/privacy.html]**
+- Support URL: **https://bz-gh.github.io/fuel-log/support.html**
+- Marketing URL (optional): **https://bz-gh.github.io/fuel-log/**
+- Privacy Policy URL: **https://bz-gh.github.io/fuel-log/privacy.html**
 
 The pages are in the `docs/` folder of this project, ready for GitHub Pages
 (repository Settings › Pages › Deploy from branch › `main` › `/docs`).
 
 ## Copyright
 
-**2026 [Your Name]**
+**2026 Brian Zandy**
 
 ## Age rating
 
