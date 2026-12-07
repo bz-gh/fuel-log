@@ -9,6 +9,10 @@ struct VehicleDetailView: View {
     @State private var editingVehicle: Vehicle?
     @State private var editingService: ServiceRecord?
     @State private var editingReminder: ServiceReminder?
+    @State private var selecting = false
+    @State private var pickedFuel: Set<UUID> = []
+    @State private var pickedService: Set<UUID> = []
+    @State private var confirmingDelete = false
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var isWide: Bool { sizeClass == .regular }
@@ -27,6 +31,7 @@ struct VehicleDetailView: View {
 
         ScrollView {
             LazyVStack(spacing: 16) {
+                if !selecting {
                 HeroCard(vehicle: vehicle, summary: summary, tint: tint)
 
                 if isWide {
@@ -50,15 +55,19 @@ struct VehicleDetailView: View {
                                   onLog: { editingService = ServiceRecord(vehicleID: vehicle.id, items: [$0]) })
                 }
 
+                }
+
                 MaintenanceSection(records: services, currentOdometer: currentOdometer(entries, services), tint: tint,
+                                   selection: selecting ? $pickedService : nil,
                                    onSelect: { editingService = $0 },
                                    onAdd: { editingService = ServiceRecord(vehicleID: vehicle.id) })
 
-                if vehicle.vin != nil || !vehicle.notes.isEmpty {
+                if !selecting && (vehicle.vin != nil || !vehicle.notes.isEmpty) {
                     DetailsCard(vehicle: vehicle)
                 }
 
-                FillUpList(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint) {
+                FillUpList(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint,
+                           selection: selecting ? $pickedFuel : nil) {
                     editingEntry = $0
                 }
             }
@@ -70,11 +79,34 @@ struct VehicleDetailView: View {
             #endif
         }
         .background(Theme.background)
-        .navigationTitle(vehicle.displayName)
+        .navigationTitle(selecting ? "Select Records" : vehicle.displayName)
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                let total = entries.count + services.count
+                SelectionBar(count: pickedFuel.count + pickedService.count, total: total,
+                             noun: ("record", "records"),
+                             onSelectAll: {
+                                 if pickedFuel.count + pickedService.count == total {
+                                     pickedFuel = []; pickedService = []
+                                 } else {
+                                     pickedFuel = Set(entries.map(\.id)); pickedService = Set(services.map(\.id))
+                                 }
+                             },
+                             onDelete: { confirmingDelete = true })
+                .confirmationDialog(deleteTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) {
+                        store.deleteRecords(fuel: pickedFuel, services: pickedService)
+                        endSelecting()
+                    }
+                } message: {
+                    Text("This deletes them on all your devices and can't be undone.")
+                }
+            }
+        }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            if !isWide {
+            if !isWide && !selecting {
                 Button { addFillUp(after: entries.first) } label: {
                     Label("Log Fill-up", systemImage: "fuelpump.fill")
                         .font(.headline)
@@ -90,6 +122,11 @@ struct VehicleDetailView: View {
         }
         #endif
         .toolbar {
+            if selecting {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { endSelecting() }
+                }
+            } else {
             if isWide {
                 ToolbarItem(placement: .primaryAction) {
                     Button { addFillUp(after: entries.first) } label: {
@@ -100,9 +137,17 @@ struct VehicleDetailView: View {
                 }
             }
             ToolbarItem {
-                Button("Edit Vehicle", systemImage: "slider.horizontal.3") { editingVehicle = vehicle }
+                Menu {
+                    Button("Edit Vehicle…", systemImage: "slider.horizontal.3") { editingVehicle = vehicle }
+                    Button("Select Records…", systemImage: "checkmark.circle") { selecting = true }
+                        .disabled(entries.isEmpty && services.isEmpty)
+                } label: {
+                    Label("Vehicle Options", systemImage: "ellipsis")
+                }
+            }
             }
         }
+        .onChange(of: vehicle.id) { _, _ in endSelecting() }
         .sheet(item: $editingEntry) { entry in
             FillUpForm(entry: entry, isNew: !entries.contains { $0.id == entry.id })
         }
@@ -121,6 +166,19 @@ struct VehicleDetailView: View {
         .sheet(item: $editingService) { record in
             ServiceForm(record: record, isNew: !services.contains { $0.id == record.id })
         }
+    }
+
+    private var deleteTitle: String {
+        var parts: [String] = []
+        if !pickedFuel.isEmpty { parts.append("\(pickedFuel.count) fill-up\(pickedFuel.count == 1 ? "" : "s")") }
+        if !pickedService.isEmpty { parts.append("\(pickedService.count) service record\(pickedService.count == 1 ? "" : "s")") }
+        return "Delete \(parts.joined(separator: " and "))?"
+    }
+
+    private func endSelecting() {
+        selecting = false
+        pickedFuel = []
+        pickedService = []
     }
 
     private func currentOdometer(_ entries: [FuelEntry], _ services: [ServiceRecord]) -> Double? {
@@ -481,6 +539,8 @@ struct FillUpList: View {
     let tanks: [UUID: TankResult]
     let average: Double?
     let tint: Color
+    /// Set in select mode: rows toggle membership instead of opening.
+    var selection: Binding<Set<UUID>>?
     let onSelect: (FuelEntry) -> Void
 
     var body: some View {
@@ -500,7 +560,17 @@ struct FillUpList: View {
                 HStack {
                     Text(verbatim: "\(group.year)")
                     Spacer()
-                    Text("\(group.entries.count) · \(Fmt.money(group.entries.compactMap(\.cost).reduce(0, +)))")
+                    if let selection {
+                        let ids = Set(group.entries.map(\.id))
+                        let all = ids.isSubset(of: selection.wrappedValue)
+                        Button(all ? "Deselect \(String(group.year))" : "Select \(String(group.year))") {
+                            if all { selection.wrappedValue.subtract(ids) } else { selection.wrappedValue.formUnion(ids) }
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(tint)
+                    } else {
+                        Text("\(group.entries.count) · \(Fmt.money(group.entries.compactMap(\.cost).reduce(0, +)))")
+                    }
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -510,9 +580,17 @@ struct FillUpList: View {
                 Card(padding: 0) {
                     VStack(spacing: 0) {
                         ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                            if index > 0 { Divider().padding(.leading, 68) }
-                            Button { onSelect(entry) } label: {
-                                FillUpRow(entry: entry, tank: tanks[entry.id], average: average, tint: tint)
+                            if index > 0 { Divider().padding(.leading, selection == nil ? 68 : 100) }
+                            Button {
+                                if let selection { selection.wrappedValue.toggle(entry.id) } else { onSelect(entry) }
+                            } label: {
+                                HStack(spacing: 0) {
+                                    if let selection {
+                                        SelectionMark(isOn: selection.wrappedValue.contains(entry.id)).padding(.leading, 14)
+                                    }
+                                    FillUpRow(entry: entry, tank: tanks[entry.id], average: average, tint: tint)
+                                }
+                                .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
@@ -611,6 +689,8 @@ struct MaintenanceSection: View {
     let records: [ServiceRecord]
     let currentOdometer: Double?
     let tint: Color
+    /// Set in select mode: rows toggle membership instead of opening.
+    var selection: Binding<Set<UUID>>?
     let onSelect: (ServiceRecord) -> Void
     let onAdd: () -> Void
 
@@ -624,17 +704,32 @@ struct MaintenanceSection: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(action: onAdd) {
-                    Label("Log Service", systemImage: "wrench.and.screwdriver.fill")
-                        .font(.subheadline.weight(.semibold))
+                if let selection {
+                    let ids = Set(records.map(\.id))
+                    let all = !ids.isEmpty && ids.isSubset(of: selection.wrappedValue)
+                    Button(all ? "Deselect All" : "Select All") {
+                        if all { selection.wrappedValue.subtract(ids) } else { selection.wrappedValue.formUnion(ids) }
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.footnote.weight(.semibold))
+                    .disabled(ids.isEmpty)
+                } else {
+                    Button(action: onAdd) {
+                        Label("Log Service", systemImage: "wrench.and.screwdriver.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(tint)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(tint)
             }
             .padding(.top, 8)
 
-            if records.isEmpty {
+            if records.isEmpty && selection != nil {
+                Card {
+                    Text("No service records.").foregroundStyle(.secondary)
+                }
+            } else if records.isEmpty {
                 Card {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "wrench.and.screwdriver.fill")
@@ -647,16 +742,28 @@ struct MaintenanceSection: View {
                     }
                 }
             } else {
-                let last = Array(LastService.latest(in: records).prefix(4))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
-                    ForEach(last, id: \.item) { LastDoneTile(last: $0, currentOdometer: currentOdometer, tint: tint) }
+                if selection == nil {
+                    let last = Array(LastService.latest(in: records).prefix(4))
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                        ForEach(last, id: \.item) { LastDoneTile(last: $0, currentOdometer: currentOdometer, tint: tint) }
+                    }
                 }
 
                 Card(padding: 0) {
                     VStack(spacing: 0) {
                         ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
-                            if index > 0 { Divider().padding(.leading, 62) }
-                            Button { onSelect(record) } label: { ServiceRow(record: record) }
+                            if index > 0 { Divider().padding(.leading, selection == nil ? 62 : 94) }
+                            Button {
+                                if let selection { selection.wrappedValue.toggle(record.id) } else { onSelect(record) }
+                            } label: {
+                                HStack(spacing: 0) {
+                                    if let selection {
+                                        SelectionMark(isOn: selection.wrappedValue.contains(record.id)).padding(.leading, 14)
+                                    }
+                                    ServiceRow(record: record)
+                                }
+                                .contentShape(.rect)
+                            }
                                 .buttonStyle(.plain)
                                 .contextMenu {
                                     Button("Edit", systemImage: "pencil") { onSelect(record) }
@@ -799,5 +906,11 @@ struct DetailsCard: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #endif
+    }
+}
+
+extension Set {
+    mutating func toggle(_ member: Element) {
+        if contains(member) { remove(member) } else { insert(member) }
     }
 }

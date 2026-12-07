@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05933928E604411BDEF328E2 /* FuelLogApp.swift */; };
 		21DA13301FDC7CBF20402CDB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */; };
+		412CBA2EEADAB23856FD0025 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD486631D2FD1601D2D8C547 /* HomeView.swift */; };
 		652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9FFDE4B10636EC29D0F85D /* Theme.swift */; };
 		7A80544238149AD303E15AE3 /* Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3525456F7517871618E33D79 /* Photos.swift */; };
 		7E20C7D9090366D59575ACDE /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F979DCF3C225A5C910BE7AD1 /* Settings.swift */; };
@@ -33,6 +34,7 @@
 		8C9FFDE4B10636EC29D0F85D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		9788289162A9B6BFFCF69C60 /* DebugSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugSnapshot.swift; sourceTree = "<group>"; };
 		9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		AD486631D2FD1601D2D8C547 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		E50D8D283E4B542C76F7E189 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		F979DCF3C225A5C910BE7AD1 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -75,6 +77,7 @@
 			children = (
 				2575DB878A89EEE88C28951A /* ContentView.swift */,
 				27F81ABF689E08549A8978C9 /* Forms.swift */,
+				AD486631D2FD1601D2D8C547 /* HomeView.swift */,
 				3525456F7517871618E33D79 /* Photos.swift */,
 				E50D8D283E4B542C76F7E189 /* Reminders.swift */,
 				F979DCF3C225A5C910BE7AD1 /* Settings.swift */,
@@ -181,6 +184,7 @@
 				EAF7CB3E0069F026F68CA512 /* DebugSnapshot.swift in Sources */,
 				D419E3B0604EAE56B187A20F /* Forms.swift in Sources */,
 				19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */,
+				412CBA2EEADAB23856FD0025 /* HomeView.swift in Sources */,
 				7A80544238149AD303E15AE3 /* Photos.swift in Sources */,
 				F865B4B959D32087CBD3BEA4 /* Reminders.swift in Sources */,
 				7E20C7D9090366D59575ACDE /* Settings.swift in Sources */,

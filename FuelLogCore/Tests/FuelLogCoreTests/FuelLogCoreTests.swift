@@ -302,3 +302,72 @@ func realExportRoundTrips() async throws {
         #expect(x.averageMPG == y.averageMPG && x.totalCost == y.totalCost && x.dashboardTanks == y.dashboardTanks, "\(v.displayName)")
     }
 }
+
+/// Importing the same file into an empty log on two devices (or before iCloud had synced) makes
+/// two copies of everything. Once both copies meet, the store keeps one of each.
+@MainActor @Test func duplicateImportsAreMergedWhenTheyMeet() async throws {
+    let fm = FileManager.default
+    let a = fm.temporaryDirectory.appending(path: "FuelLogDupA-\(UUID())")
+    let b = fm.temporaryDirectory.appending(path: "FuelLogDupB-\(UUID())")
+    defer { try? fm.removeItem(at: a); try? fm.removeItem(at: b) }
+
+    let first = LogStore()
+    await first.open(root: a)
+    try first.importFuelly(sample)
+    await first.flush()
+
+    let second = LogStore()
+    await second.open(root: b)
+    try second.importFuelly(sample)
+    // A reminder and a photo on the second copy of the Tacoma should survive the merge.
+    let tacoma = try #require(second.vehicles.first { $0.status == .sold })
+    second.save(ServiceReminder(vehicleID: tacoma.id))
+    second.setPhoto(Data([0xFF, 0xD8, 0xFF]), for: tacoma.id)
+    await second.flush()
+
+    // "Sync": copy the second device's files into the first folder.
+    for folder in try fm.contentsOfDirectory(atPath: b.path) {
+        for name in try fm.contentsOfDirectory(atPath: b.appending(path: folder).path) {
+            try fm.copyItem(at: b.appending(path: folder).appending(path: name),
+                            to: a.appending(path: folder).appending(path: name))
+        }
+    }
+
+    let merged = LogStore()
+    await merged.open(root: a)
+    #expect(merged.vehicles.count == 2)
+    #expect(merged.fuelEntries.count == 5)
+    #expect(merged.services.count == 1)
+    #expect(merged.reminders.count == 1)
+    #expect(merged.notice != nil)
+    let keptTacoma = try #require(merged.vehicles.first { $0.status == .sold })
+    #expect(merged.reminders.first?.vehicleID == keptTacoma.id)
+    #expect(keptTacoma.photoID != nil)
+    #expect(Set(merged.fuelEntries.map(\.vehicleID)).isSubset(of: Set(merged.vehicles.map(\.id))))
+    await merged.flush()
+
+    // The cleanup reached disk, and a second pass finds nothing to do.
+    let again = LogStore()
+    await again.open(root: a)
+    #expect(again.vehicles.count == 2 && again.fuelEntries.count == 5 && again.services.count == 1)
+    #expect(again.notice == nil)
+    #expect(again.isLoaded)
+}
+
+@MainActor @Test func bulkDelete() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogBulk-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+    try store.importFuelly(sample)
+    let tacoma = try #require(store.vehicles.first { $0.status == .sold })
+    let fuel = Set(store.fuelEntries(for: tacoma.id).prefix(2).map(\.id))
+    let service = Set(store.services(for: tacoma.id).map(\.id))
+    store.deleteRecords(fuel: fuel, services: service)
+    #expect(store.fuelEntries.count == 3 && store.services.isEmpty)
+    store.deleteVehicles(Set(store.vehicles.map(\.id)))
+    await store.flush()
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    #expect(reopened.vehicles.isEmpty && reopened.fuelEntries.isEmpty)
+}

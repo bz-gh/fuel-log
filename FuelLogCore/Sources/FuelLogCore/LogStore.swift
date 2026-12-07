@@ -37,12 +37,21 @@ public final class LogStore {
     public var lastError: String?
     /// Goes up on every reload, so photo views know to look again for pictures that finished downloading.
     public private(set) var photoRevision = 0
+    /// False until the log has been read and, with iCloud, until iCloud has said which files exist
+    /// (and the vehicles among them have arrived). Until then an empty log may just not be here yet.
+    public private(set) var isLoaded = false
+    /// A one-off message for the user, e.g. after duplicates from an earlier import were cleaned up.
+    public var notice: String?
 
     @ObservationIgnored private var root: URL?
     @ObservationIgnored private let io = DispatchQueue(label: "FuelLog.io")
     @ObservationIgnored private var query: NSMetadataQuery?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    /// iCloud has finished its first look at the folder.
+    @ObservationIgnored private var gathered = false
+    /// Vehicle files iCloud knows about, downloaded or not.
+    @ObservationIgnored private var cloudVehicleFiles = 0
 
     enum Folder: String, CaseIterable {
         case vehicles = "Vehicles"
@@ -87,7 +96,14 @@ public final class LogStore {
             lastError = error.localizedDescription
         }
         await reload()
-        if loc == .iCloud { startWatching() }
+        if loc == .iCloud {
+            startWatching()
+            // Never leave the app saying "loading" forever if iCloud is slow or offline.
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(20))
+                self?.isLoaded = true
+            }
+        }
     }
 
     // MARK: Lookups
@@ -165,6 +181,17 @@ public final class LogStore {
     public func delete(_ record: ServiceRecord) {
         services.removeAll { $0.id == record.id }
         remove(folder: .service, id: record.id)
+    }
+
+    /// Deletes several fill-ups and service records at once.
+    public func deleteRecords(fuel fuelIDs: Set<UUID>, services serviceIDs: Set<UUID>) {
+        for e in fuelEntries where fuelIDs.contains(e.id) { delete(e) }
+        for r in services where serviceIDs.contains(r.id) { delete(r) }
+    }
+
+    /// Deletes several vehicles and everything logged for them.
+    public func deleteVehicles(_ ids: Set<UUID>) {
+        for v in vehicles where ids.contains(v.id) { delete(v) }
     }
 
     /// Deletes a vehicle and everything logged for it.
@@ -288,6 +315,80 @@ public final class LogStore {
         if let first = snapshot.errors.first {
             lastError = snapshot.errors.count == 1 ? first : "\(first) (and \(snapshot.errors.count - 1) more)"
         }
+        let removed = removeImportDuplicates()
+        if removed > 0 {
+            notice = "Removed \(removed) duplicate record\(removed == 1 ? "" : "s") left by importing the same file twice."
+        }
+        if !isLoaded, location != .loading,
+           location != .iCloud || !vehicles.isEmpty || (gathered && cloudVehicleFiles == 0) {
+            isLoaded = true
+        }
+    }
+
+    /// Importing the same file twice before the first copy had synced in (e.g. on a fresh device)
+    /// leaves two copies of everything. Records from the same source row share an import key, so
+    /// keep one of each and delete the rest. The copy kept is the one with the lowest ID, so every
+    /// device makes the same choice. Returns how many records were removed.
+    @discardableResult
+    public func removeImportDuplicates() -> Int {
+        var removed = 0
+
+        // Vehicles: keep one per import key and move everything logged for the others onto it.
+        var mergedInto: [UUID: UUID] = [:]
+        let keyedVehicles = Dictionary(grouping: vehicles.filter { $0.importKey != nil }) { $0.importKey! }
+        for group in keyedVehicles.values where group.count > 1 {
+            let sorted = group.sorted { $0.id.uuidString < $1.id.uuidString }
+            var keeper = sorted[0]
+            for extra in sorted.dropFirst() {
+                mergedInto[extra.id] = keeper.id
+                if keeper.photoID == nil, let photo = extra.photoID {
+                    keeper.photoID = photo
+                    save(keeper)
+                } else if let photo = extra.photoID {
+                    removeFile(photoFile(photo))
+                }
+                vehicles.removeAll { $0.id == extra.id }
+                remove(folder: .vehicles, id: extra.id)
+                removed += 1
+            }
+        }
+        if !mergedInto.isEmpty {
+            for var e in fuelEntries where mergedInto[e.vehicleID] != nil {
+                e.vehicleID = mergedInto[e.vehicleID]!
+                save(e)
+            }
+            for var r in services where mergedInto[r.vehicleID] != nil {
+                r.vehicleID = mergedInto[r.vehicleID]!
+                save(r)
+            }
+            for var r in reminders where mergedInto[r.vehicleID] != nil {
+                r.vehicleID = mergedInto[r.vehicleID]!
+                save(r)
+            }
+            // The same reminder may now exist twice on the merged vehicle.
+            let keepers = Set(mergedInto.values)
+            let groups = Dictionary(grouping: reminders.filter { keepers.contains($0.vehicleID) }) { "\($0.vehicleID)|\($0.item)" }
+            for group in groups.values where group.count > 1 {
+                for extra in group.sorted(by: { $0.id.uuidString < $1.id.uuidString }).dropFirst() { delete(extra) }
+            }
+        }
+
+        // Fill-ups and service records: one per vehicle and import key.
+        let fuelGroups = Dictionary(grouping: fuelEntries.filter { $0.importKey != nil }) { "\($0.vehicleID)|\($0.importKey!)" }
+        for group in fuelGroups.values where group.count > 1 {
+            for extra in group.sorted(by: { $0.id.uuidString < $1.id.uuidString }).dropFirst() {
+                delete(extra)
+                removed += 1
+            }
+        }
+        let serviceGroups = Dictionary(grouping: services.filter { $0.importKey != nil }) { "\($0.vehicleID)|\($0.importKey!)" }
+        for group in serviceGroups.values where group.count > 1 {
+            for extra in group.sorted(by: { $0.id.uuidString < $1.id.uuidString }).dropFirst() {
+                delete(extra)
+                removed += 1
+            }
+        }
+        return removed
     }
 
     nonisolated private static func load(root: URL) -> Snapshot {
@@ -389,18 +490,25 @@ public final class LogStore {
         q.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
         q.predicate = NSPredicate(format: "%K LIKE '*.json' OR %K LIKE '*.jpg'", NSMetadataItemFSNameKey, NSMetadataItemFSNameKey)
         for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
+            let finished = name == .NSMetadataQueryDidFinishGathering
             observers.append(NotificationCenter.default.addObserver(forName: name, object: q, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.didChangeInCloud() }
+                MainActor.assumeIsolated { self?.didChangeInCloud(finishedGathering: finished) }
             })
         }
         query = q
         q.start()
     }
 
-    private func didChangeInCloud() {
+    private func didChangeInCloud(finishedGathering: Bool) {
         guard let q = query else { return }
+        if finishedGathering { gathered = true }
         q.disableUpdates()
+        var vehicleFiles = 0
         for case let item as NSMetadataItem in q.results {
+            if let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
+               path.hasSuffix(".json"), path.contains("/\(Folder.vehicles.rawValue)/") {
+                vehicleFiles += 1
+            }
             let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
             if status == NSMetadataUbiquitousItemDownloadingStatusNotDownloaded,
                let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL {
@@ -408,6 +516,7 @@ public final class LogStore {
             }
         }
         q.enableUpdates()
+        cloudVehicleFiles = vehicleFiles
 
         reloadTask?.cancel()
         reloadTask = Task { [weak self] in

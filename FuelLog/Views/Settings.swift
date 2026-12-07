@@ -86,6 +86,7 @@ struct SettingsView: View {
                     Button { importing = true } label: {
                         Label("Import Fuelly / GasBuddy CSV…", systemImage: "square.and.arrow.down")
                     }
+                    .disabled(!store.isLoaded)
                     Button { exporting = true } label: {
                         Label("Export CSV…", systemImage: "square.and.arrow.up")
                     }
@@ -237,6 +238,11 @@ private struct DataTransfer: ViewModifier {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let text = try String(contentsOf: url, encoding: .utf8)
+            guard store.isLoaded else {
+                // Importing before the existing log has arrived would add it all a second time.
+                error = "Your log is still loading from iCloud. Wait until your vehicles appear, then import again."
+                return
+            }
             summary = try store.importFuelly(text)
         } catch {
             self.error = error.localizedDescription
