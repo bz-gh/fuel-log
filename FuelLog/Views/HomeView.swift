@@ -17,8 +17,11 @@ struct HomeView: View {
     private let isWide = true
     #endif
 
-    /// Cars you can log for: owned and rentals, not sold ones.
-    private var current: [Vehicle] { store.vehicles.filter { $0.status != .sold } }
+    /// The cars you own now. Rentals are short-lived, so they stay out of the garage and reminders.
+    private var current: [Vehicle] { store.vehicles.filter { $0.status == .active } }
+    private var rentals: [Vehicle] { store.vehicles.filter { $0.status == .rental } }
+    /// Anything you might fill up: owned cars, plus rentals in case you're driving one.
+    private var loggable: [Vehicle] { current + rentals }
 
     var body: some View {
         ScrollView {
@@ -67,7 +70,7 @@ struct HomeView: View {
         .navigationTitle("Home")
         #if os(iOS)
         .safeAreaInset(edge: .bottom) {
-            if !isWide && !current.isEmpty {
+            if !isWide && !loggable.isEmpty {
                 logMenu {
                     Label("Log Fill-up", systemImage: "fuelpump.fill")
                         .font(.headline)
@@ -82,7 +85,7 @@ struct HomeView: View {
         }
         #endif
         .toolbar {
-            if isWide && !current.isEmpty {
+            if isWide && !loggable.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
                     logMenu { Label("Log Fill-up", systemImage: "fuelpump.fill").labelStyle(.titleAndIcon) }
                         .buttonStyle(.borderedProminent)
@@ -100,7 +103,7 @@ struct HomeView: View {
         }
         .onChange(of: commands.request) { _, request in
             // ⌘L / ⇧⌘L from Home: straight in when there's only one car to pick.
-            guard current.count == 1, let only = current.first else { return }
+            guard loggable.count == 1, let only = loggable.first else { return }
             switch request?.kind {
             case .logFillUp: startFillUp(for: only)
             case .logService: loggingService = ServiceRecord(vehicleID: only.id)
@@ -112,12 +115,19 @@ struct HomeView: View {
     /// One car: a plain button. Several: a menu to pick which one.
     @ViewBuilder
     private func logMenu<L: View>(@ViewBuilder label: () -> L) -> some View {
-        if current.count == 1, let only = current.first {
+        if loggable.count == 1, let only = loggable.first {
             Button { startFillUp(for: only) } label: { label() }
         } else {
             Menu {
                 ForEach(current) { v in
                     Button(v.displayName, systemImage: Theme.symbol(for: v)) { startFillUp(for: v) }
+                }
+                if !rentals.isEmpty {
+                    Section("Rentals") {
+                        ForEach(rentals) { v in
+                            Button(v.displayName, systemImage: Theme.symbol(for: v)) { startFillUp(for: v) }
+                        }
+                    }
                 }
             } label: { label() }
         }
