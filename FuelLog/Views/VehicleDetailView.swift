@@ -8,6 +8,7 @@ struct VehicleDetailView: View {
     @State private var editingEntry: FuelEntry?
     @State private var editingVehicle: Vehicle?
     @State private var editingService: ServiceRecord?
+    @State private var editingReminder: ServiceReminder?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var isWide: Bool { sizeClass == .regular }
@@ -39,6 +40,12 @@ struct VehicleDetailView: View {
 
                 if tanks.count >= 2 {
                     TrendCard(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint)
+                }
+
+                if vehicle.status != .sold || !store.reminders(for: vehicle.id).isEmpty {
+                    RemindersCard(vehicle: vehicle, tint: tint,
+                                  onEdit: { editingReminder = $0 },
+                                  onLog: { editingService = ServiceRecord(vehicleID: vehicle.id, items: [$0]) })
                 }
 
                 MaintenanceSection(records: services, currentOdometer: currentOdometer(entries, services), tint: tint,
@@ -98,6 +105,9 @@ struct VehicleDetailView: View {
             FillUpForm(entry: entry, isNew: !entries.contains { $0.id == entry.id })
         }
         .sheet(item: $editingVehicle) { VehicleForm(vehicle: $0, isNew: false) }
+        .sheet(item: $editingReminder) { reminder in
+            ReminderForm(reminder: reminder, isNew: !store.reminders.contains { $0.id == reminder.id })
+        }
         .sheet(item: $editingService) { record in
             ServiceForm(record: record, isNew: !services.contains { $0.id == record.id })
         }

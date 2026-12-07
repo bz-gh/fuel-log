@@ -57,6 +57,18 @@ what was done from the common list (or add your own), and the tiles above the hi
 show when each job was last done, in miles and time. Imported Fuelly service records use
 the same names, so history lines up.
 
+## Reminders
+
+Each car can have service reminders: every N miles or M months, whichever comes first
+(defaults: 5,000 miles or 12 months, changeable per reminder, and either can be turned
+off). A reminder counts from the most recent service record that includes its job, so
+logging the service resets it. The mileage side estimates a due date from the last six
+months of driving.
+
+Each device schedules its own local notification for 9 AM on the due date (no server
+involved), and the app icon badge shows how many are due or overdue. Reminders are
+stored as `Fuel Log/Reminders/<id>.json` and sync like everything else.
+
 ## MPG rules
 
 - A full fill-up closes a tank: distance since the last full fill-up ÷ all

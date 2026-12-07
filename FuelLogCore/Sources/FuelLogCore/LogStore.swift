@@ -30,6 +30,9 @@ public final class LogStore {
     public private(set) var vehicles: [Vehicle] = []
     public private(set) var fuelEntries: [FuelEntry] = []
     public private(set) var services: [ServiceRecord] = []
+    public private(set) var reminders: [ServiceReminder] = []
+    /// Goes up on every change, local or from iCloud, so the app can react (e.g. reschedule notifications).
+    public private(set) var changeCount = 0
     public private(set) var location: Location = .loading
     public var lastError: String?
     /// Goes up on every reload, so photo views know to look again for pictures that finished downloading.
@@ -46,6 +49,7 @@ public final class LogStore {
         case fuel = "Fill-ups"
         case service = "Service"
         case photos = "Photos"
+        case reminders = "Reminders"
     }
 
     public init() {}
@@ -96,6 +100,21 @@ public final class LogStore {
         fuelEntries.filter { $0.vehicleID == vehicleID }
     }
 
+    public func reminders(for vehicleID: UUID) -> [ServiceReminder] {
+        reminders.filter { $0.vehicleID == vehicleID }.sorted { $0.item < $1.item }
+    }
+
+    /// Each reminder for a vehicle with where it stands, most urgent first.
+    public func reminderStatuses(for vehicleID: UUID, now: Date = .now) -> [(reminder: ServiceReminder, status: ReminderStatus)] {
+        let fuel = fuelEntries(for: vehicleID)
+        let records = services(for: vehicleID)
+        let odometer = (fuel.map(\.odometer) + records.compactMap(\.odometer)).max()
+        let rate = Economy.milesPerDay(fuel, now: now)
+        return reminders(for: vehicleID)
+            .map { ($0, $0.status(services: records, currentOdometer: odometer, milesPerDay: rate, now: now)) }
+            .sorted { $0.status.level != $1.status.level ? $0.status.level > $1.status.level : ($0.status.progress ?? 0) > ($1.status.progress ?? 0) }
+    }
+
     public func services(for vehicleID: UUID) -> [ServiceRecord] {
         services.filter { $0.vehicleID == vehicleID }
     }
@@ -126,6 +145,18 @@ public final class LogStore {
         write(r, folder: .service, id: r.id)
     }
 
+    public func save(_ reminder: ServiceReminder) {
+        var r = reminder
+        r.modifiedAt = .now
+        upsert(r, into: &reminders)
+        write(r, folder: .reminders, id: r.id)
+    }
+
+    public func delete(_ reminder: ServiceReminder) {
+        reminders.removeAll { $0.id == reminder.id }
+        remove(folder: .reminders, id: reminder.id)
+    }
+
     public func delete(_ entry: FuelEntry) {
         fuelEntries.removeAll { $0.id == entry.id }
         remove(folder: .fuel, id: entry.id)
@@ -140,6 +171,7 @@ public final class LogStore {
     public func delete(_ vehicle: Vehicle) {
         for e in fuelEntries(for: vehicle.id) { delete(e) }
         for r in services(for: vehicle.id) { delete(r) }
+        for r in reminders(for: vehicle.id) { delete(r) }
         if let photo = vehicle.photoID { removeFile(photoFile(photo)) }
         vehicles.removeAll { $0.id == vehicle.id }
         remove(folder: .vehicles, id: vehicle.id)
@@ -230,6 +262,7 @@ public final class LogStore {
         var vehicles: [Vehicle] = []
         var fuel: [FuelEntry] = []
         var services: [ServiceRecord] = []
+        var reminders: [ServiceReminder] = []
         var errors: [String] = []
     }
 
@@ -241,7 +274,9 @@ public final class LogStore {
         vehicles = snapshot.vehicles
         fuelEntries = snapshot.fuel
         services = snapshot.services
+        reminders = snapshot.reminders
         photoRevision += 1
+        changeCount += 1
         sortAll()
         if let first = snapshot.errors.first {
             lastError = snapshot.errors.count == 1 ? first : "\(first) (and \(snapshot.errors.count - 1) more)"
@@ -282,6 +317,7 @@ public final class LogStore {
         s.vehicles = read(.vehicles, as: Vehicle.self)
         s.fuel = read(.fuel, as: FuelEntry.self)
         s.services = read(.service, as: ServiceRecord.self)
+        s.reminders = read(.reminders, as: ServiceReminder.self)
         return s
     }
 
@@ -300,6 +336,7 @@ public final class LogStore {
     }
 
     private func write<T: Encodable>(_ value: T, folder: Folder, id: UUID) {
+        changeCount += 1
         guard let root else { return }
         let url = root.appending(path: folder.rawValue).appending(path: "\(id.uuidString).json")
         do {
@@ -325,6 +362,7 @@ public final class LogStore {
     }
 
     private func remove(folder: Folder, id: UUID) {
+        changeCount += 1
         removeFile(root?.appending(path: folder.rawValue).appending(path: "\(id.uuidString).json"))
     }
 

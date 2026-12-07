@@ -178,3 +178,69 @@ private func pngData(_ image: CGImage) -> Data? {
     CGImageDestinationAddImage(dest, image, nil)
     return CGImageDestinationFinalize(dest) ? out as Data : nil
 }
+
+@Test func reminderStatusUsesWhicheverComesFirst() {
+    let car = UUID()
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    let d = { (s: String) in ISO8601DateFormatter().date(from: s + "T12:00:00Z")! }
+    let oil = ServiceRecord(vehicleID: car, date: d("2026-01-01"), odometer: 10_000, items: ["Engine Oil", "Oil Filter"])
+    let reminder = ServiceReminder(vehicleID: car)   // defaults: 5,000 mi or 12 months
+    #expect(reminder.intervalDescription == "Every 5,000 mi or 12 months")
+
+    // 2,000 miles and 3 months in: fine. 30 mi/day → 3,000 mi left ≈ 100 days.
+    var s = reminder.status(services: [oil], currentOdometer: 12_000, milesPerDay: 30, now: d("2026-04-01"), calendar: cal)
+    #expect(s.level == .ok)
+    #expect(s.milesLeft == 3_000)
+    #expect(s.dueDate == d("2027-01-01"))
+    let daysToMiles = s.estimatedMilesDate!.timeIntervalSince(d("2026-04-01")) / 86_400
+    #expect(abs(daysToMiles - 100) < 0.01)
+    #expect(s.nextDate == s.estimatedMilesDate)
+
+    // 4,700 miles in: within 500 mi → soon.
+    s = reminder.status(services: [oil], currentOdometer: 14_700, milesPerDay: nil, now: d("2026-04-01"), calendar: cal)
+    #expect(s.level == .soon)
+
+    // Low mileage but 13 months later: overdue by time.
+    s = reminder.status(services: [oil], currentOdometer: 11_000, milesPerDay: nil, now: d("2027-02-01"), calendar: cal)
+    #expect(s.level == .overdue)
+
+    // Over the mileage: overdue. Item matching ignores case.
+    var lower = reminder
+    lower.item = "engine oil"
+    s = lower.status(services: [oil], currentOdometer: 15_500, milesPerDay: nil, now: d("2026-04-01"), calendar: cal)
+    #expect(s.level == .overdue && s.milesLeft == -500)
+
+    // Never logged.
+    var rotate = reminder
+    rotate.item = "Tire Rotation"
+    #expect(rotate.status(services: [oil], currentOdometer: 12_000, milesPerDay: nil).level == .notLogged)
+
+    // Time only.
+    var timeOnly = reminder
+    timeOnly.intervalMiles = nil
+    timeOnly.intervalMonths = 6
+    s = timeOnly.status(services: [oil], currentOdometer: 30_000, milesPerDay: 30, now: d("2026-04-01"), calendar: cal)
+    #expect(s.level == .ok && s.milesLeft == nil && s.dueDate == d("2026-07-01"))
+}
+
+@MainActor @Test func remindersPersistAndCascade() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+    let car = Vehicle(name: "X5")
+    store.save(car)
+    store.save(ServiceReminder(vehicleID: car.id, item: "Tire Rotation", intervalMiles: 7_500, intervalMonths: nil))
+    await store.flush()
+
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    #expect(reopened.reminders(for: car.id).first?.intervalMiles == 7_500)
+    #expect(reopened.reminders(for: car.id).first?.intervalMonths == nil)
+    reopened.delete(car)
+    await reopened.flush()
+    let third = LogStore()
+    await third.open(root: dir)
+    #expect(third.reminders.isEmpty)
+}

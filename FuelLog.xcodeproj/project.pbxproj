@@ -15,6 +15,7 @@
 		D419E3B0604EAE56B187A20F /* Forms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F81ABF689E08549A8978C9 /* Forms.swift */; };
 		D5301859743A0A1630810A5C /* FuelLogCore in Frameworks */ = {isa = PBXBuildFile; productRef = CD759C314CE21FB820ED03CA /* FuelLogCore */; };
 		D544721FCEB4E1B617FF1014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0F074594BD733D8E9975E6E3 /* Assets.xcassets */; };
+		F865B4B959D32087CBD3BEA4 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50D8D283E4B542C76F7E189 /* Reminders.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -27,6 +28,7 @@
 		3525456F7517871618E33D79 /* Photos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Photos.swift; sourceTree = "<group>"; };
 		3FEC686D14D04131FD93E725 /* FuelLogCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FuelLogCore; path = FuelLogCore; sourceTree = SOURCE_ROOT; };
 		8C9FFDE4B10636EC29D0F85D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		E50D8D283E4B542C76F7E189 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -66,6 +68,7 @@
 				2575DB878A89EEE88C28951A /* ContentView.swift */,
 				27F81ABF689E08549A8978C9 /* Forms.swift */,
 				3525456F7517871618E33D79 /* Photos.swift */,
+				E50D8D283E4B542C76F7E189 /* Reminders.swift */,
 				8C9FFDE4B10636EC29D0F85D /* Theme.swift */,
 				10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */,
 			);
@@ -168,6 +171,7 @@
 				D419E3B0604EAE56B187A20F /* Forms.swift in Sources */,
 				19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */,
 				7A80544238149AD303E15AE3 /* Photos.swift in Sources */,
+				F865B4B959D32087CBD3BEA4 /* Reminders.swift in Sources */,
 				652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */,
 				B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */,
 			);

@@ -84,6 +84,11 @@ struct ContentView: View {
         .sheet(item: $newVehicle) { v in
             VehicleForm(vehicle: v, isNew: true) { selection = $0.id }
         }
+        .task(id: store.changeCount) {
+            // Debounced: imports and iCloud syncs change many records at once.
+            try? await Task.sleep(for: .seconds(1))
+            await ReminderNotifier.reschedule(store)
+        }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             runImport(result)
         }
@@ -133,10 +138,22 @@ struct VehicleRow: View {
                 Text(vehicle.displayName)
                     .font(.body.weight(.medium))
                     .lineLimit(2)
-                Text(subtitle(entries))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if vehicle.status != .sold,
+                   let due = store.reminderStatuses(for: vehicle.id).first(where: { $0.status.needsAttention }) {
+                    let overdue = due.status.level == .overdue
+                    HStack(spacing: 4) {
+                        Image(systemName: "bell.badge.fill")
+                        Text("\(due.reminder.item) \(overdue ? "overdue" : "due soon")")
+                    }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(overdue ? .red : .orange)
+                        .lineLimit(1)
+                } else {
+                    Text(subtitle(entries))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 4)
             if let mpg = summary.averageMPG {
