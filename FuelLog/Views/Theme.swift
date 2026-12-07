@@ -98,6 +98,13 @@ struct VehicleBadge: View {
                     .font(.system(size: size * 0.44, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .overlay {
+                if let photo = vehicle.photoID {
+                    VehiclePhoto(photoID: photo, maxPixel: Int(size * 3))
+                        .saturation(vehicle.status == .sold ? 0 : 1)
+                        .clipShape(.rect(cornerRadius: size * 0.28, style: .continuous))
+                }
+            }
     }
 }
 

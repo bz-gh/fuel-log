@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import CoreGraphics
+import ImageIO
 @testable import FuelLogCore
 
 private let sample = """
@@ -123,4 +125,56 @@ func realExportMatchesFuelly() throws {
     print("Warnings:\n  " + r.warnings.joined(separator: "\n  "))
     print("MPG mismatches (\(mismatches.count)):\n  " + mismatches.joined(separator: "\n  "))
     #expect(mismatches.count <= 1)
+}
+
+@MainActor @Test func vinAndPhotoRoundTrip() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogTest-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+    store.save(Vehicle(name: "Tacoma", vin: "5TFCZ5AN0NX000001"))
+    let id = store.vehicles[0].id
+
+    // A 400×200 solid image, encoded and shrunk to 100 px on its long side.
+    let ctx = CGContext(data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 200))
+    let png = try #require(pngData(ctx.makeImage()!))
+    let jpeg = try #require(PhotoProcessing.jpeg(from: png, maxPixel: 100))
+    store.setPhoto(jpeg, for: id)
+    let first = try #require(store.vehicles[0].photoID)
+    store.setPhoto(jpeg, for: id)   // replacing removes the old file
+    await store.flush()
+
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    let v = try #require(reopened.vehicle(id))
+    #expect(v.vin == "5TFCZ5AN0NX000001")
+    let photo = try #require(v.photoID)
+    #expect(photo != first)
+    let image = try #require(await reopened.loadPhoto(photo, maxPixel: 50))
+    #expect(image.width == 50 && image.height == 25)
+    let files = try FileManager.default.contentsOfDirectory(atPath: dir.appending(path: "Photos").path)
+    #expect(files == ["\(photo.uuidString).jpg"])
+}
+
+@Test func lastServicePicksNewestPerItem() {
+    let car = UUID()
+    let d = { (s: String) in ISO8601DateFormatter().date(from: s + "T12:00:00Z")! }
+    let records = [
+        ServiceRecord(vehicleID: car, date: d("2024-01-10"), odometer: 10_000, items: ["Engine Oil", "Oil Filter"]),
+        ServiceRecord(vehicleID: car, date: d("2024-07-01"), odometer: 15_000, items: ["Engine Oil", "Exhaust System"]),
+        ServiceRecord(vehicleID: car, date: d("2023-05-01"), odometer: 5_000, items: ["Tire Rotation"]),
+    ]
+    let last = LastService.latest(in: records)
+    #expect(last.map(\.item) == ["Engine Oil", "Oil Filter", "Tire Rotation", "Exhaust System"])
+    #expect(last[0].odometer == 15_000)
+}
+
+private func pngData(_ image: CGImage) -> Data? {
+    let out = NSMutableData()
+    guard let dest = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(dest, image, nil)
+    return CGImageDestinationFinalize(dest) ? out as Data : nil
 }

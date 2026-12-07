@@ -7,6 +7,7 @@ struct VehicleDetailView: View {
     let vehicle: Vehicle
     @State private var editingEntry: FuelEntry?
     @State private var editingVehicle: Vehicle?
+    @State private var editingService: ServiceRecord?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var isWide: Bool { sizeClass == .regular }
@@ -40,12 +41,16 @@ struct VehicleDetailView: View {
                     TrendCard(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint)
                 }
 
-                FillUpList(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint) {
-                    editingEntry = $0
+                MaintenanceSection(records: services, currentOdometer: currentOdometer(entries, services), tint: tint,
+                                   onSelect: { editingService = $0 },
+                                   onAdd: { editingService = ServiceRecord(vehicleID: vehicle.id) })
+
+                if vehicle.vin != nil || !vehicle.notes.isEmpty {
+                    DetailsCard(vehicle: vehicle)
                 }
 
-                if !services.isEmpty {
-                    ServiceList(records: services)
+                FillUpList(entries: entries, tanks: tanks, average: summary.averageMPG, tint: tint) {
+                    editingEntry = $0
                 }
             }
             .padding()
@@ -93,6 +98,13 @@ struct VehicleDetailView: View {
             FillUpForm(entry: entry, isNew: !entries.contains { $0.id == entry.id })
         }
         .sheet(item: $editingVehicle) { VehicleForm(vehicle: $0, isNew: false) }
+        .sheet(item: $editingService) { record in
+            ServiceForm(record: record, isNew: !services.contains { $0.id == record.id })
+        }
+    }
+
+    private func currentOdometer(_ entries: [FuelEntry], _ services: [ServiceRecord]) -> Double? {
+        (entries.map(\.odometer) + services.compactMap(\.odometer)).max()
     }
 
     private func addFillUp(after last: FuelEntry?) {
@@ -126,6 +138,8 @@ struct HeroCard: View {
                 }
             }
 
+            if vehicle.photoID != nil { Spacer(minLength: 120) }
+
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(Fmt.mpg(summary.averageMPG))
@@ -150,18 +164,29 @@ struct HeroCard: View {
                        "per mile")
             }
             .padding(.vertical, 12)
-            .background(.white.opacity(0.14), in: .rect(cornerRadius: 14, style: .continuous))
+            .background(.white.opacity(vehicle.photoID == nil ? 0.14 : 0.18), in: .rect(cornerRadius: 14, style: .continuous))
         }
         .foregroundStyle(.white)
         .padding(20)
+        .frame(minHeight: vehicle.photoID == nil ? nil : 360, alignment: .bottom)
         .background {
             ZStack(alignment: .topTrailing) {
                 Rectangle().fill(tint.gradient)
-                Image(systemName: "fuelpump.fill")
-                    .font(.system(size: 150))
-                    .foregroundStyle(.white.opacity(0.08))
-                    .rotationEffect(.degrees(-12))
-                    .offset(x: 30, y: 10)
+                if let photo = vehicle.photoID {
+                    VehiclePhoto(photoID: photo, maxPixel: 1800)
+                    // Darken the bottom so the numbers stay readable over any photo.
+                    LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0),
+                                           .init(color: .clear, location: 0.25),
+                                           .init(color: .black.opacity(0.35), location: 0.5),
+                                           .init(color: .black.opacity(0.75), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                } else {
+                    Image(systemName: "fuelpump.fill")
+                        .font(.system(size: 150))
+                        .foregroundStyle(.white.opacity(0.08))
+                        .rotationEffect(.degrees(-12))
+                        .offset(x: 30, y: 10)
+                }
             }
         }
         .clipShape(.rect(cornerRadius: 26, style: .continuous))
@@ -557,29 +582,102 @@ struct FillUpRow: View {
     }
 }
 
-// MARK: - Service
+// MARK: - Maintenance
 
-struct ServiceList: View {
+struct MaintenanceSection: View {
     @Environment(LogStore.self) private var store
     let records: [ServiceRecord]
+    let currentOdometer: Double?
+    let tint: Color
+    let onSelect: (ServiceRecord) -> Void
+    let onAdd: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Service")
-                .font(.title3.weight(.bold))
-                .padding(.top, 8)
-            Card(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
-                        if index > 0 { Divider().padding(.leading, 62) }
-                        ServiceRow(record: record)
-                            .contextMenu {
-                                Button("Delete", systemImage: "trash", role: .destructive) { store.delete(record) }
-                            }
+            HStack(alignment: .firstTextBaseline) {
+                Text("Maintenance").font(.title3.weight(.bold))
+                if !records.isEmpty {
+                    Text("\(records.count) · \(Fmt.money(records.compactMap(\.cost).reduce(0, +)))")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(action: onAdd) {
+                    Label("Log Service", systemImage: "wrench.and.screwdriver.fill")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(tint)
+            }
+            .padding(.top, 8)
+
+            if records.isEmpty {
+                Card {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "wrench.and.screwdriver.fill")
+                            .font(.title2)
+                            .foregroundStyle(tint.gradient)
+                        Text("Log oil changes, tire rotations and repairs to keep this car's full history in one place.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else {
+                let last = Array(LastService.latest(in: records).prefix(4))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                    ForEach(last, id: \.item) { LastDoneTile(last: $0, currentOdometer: currentOdometer, tint: tint) }
+                }
+
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
+                            if index > 0 { Divider().padding(.leading, 62) }
+                            Button { onSelect(record) } label: { ServiceRow(record: record) }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Edit", systemImage: "pencil") { onSelect(record) }
+                                    Button("Delete", systemImage: "trash", role: .destructive) { store.delete(record) }
+                                }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/// "Engine Oil — 4,812 mi ago", for one kind of service.
+struct LastDoneTile: View {
+    let last: LastService
+    let currentOdometer: Double?
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: ServiceRow.symbol(for: [last.item]))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 30, height: 30)
+                .background(tint.opacity(0.14), in: .rect(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(last.item).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(sinceText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Theme.card, in: .rect(cornerRadius: 14, style: .continuous))
+    }
+
+    private var sinceText: String {
+        if Calendar.current.isDateInToday(last.date) { return "Today" }
+        let when = last.date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+        if let odo = last.odometer, let now = currentOdometer, now > odo {
+            return "\(Fmt.miles(now - odo)) mi · \(when)"
+        }
+        return when
     }
 }
 
@@ -588,13 +686,13 @@ struct ServiceRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "wrench.and.screwdriver.fill")
+            Image(systemName: Self.symbol(for: record.items))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
                 .background(Color.gray.gradient, in: .rect(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(record.items.isEmpty ? "Service" : record.items.joined(separator: ", "))
+                Text(record.items.isEmpty ? (record.notes.isEmpty ? "Service" : record.notes) : record.items.joined(separator: ", "))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2)
                 Text([record.date.formatted(.dateTime.month(.abbreviated).day().year()),
@@ -605,9 +703,79 @@ struct ServiceRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            Text(Fmt.money(record.cost)).font(Theme.number(15, .semibold)).monospacedDigit()
+            Text(record.cost.map { $0 > 0 ? Fmt.money($0) : "Free" } ?? "—")
+                .font(Theme.number(15, .semibold))
+                .monospacedDigit()
+                .foregroundStyle(record.cost == 0 ? .green : .primary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .contentShape(.rect)
+    }
+
+    /// Picks an icon from the first recognisable job.
+    static func symbol(for items: [String]) -> String {
+        for item in items.map({ $0.lowercased() }) {
+            if item.contains("oil") { return "drop.fill" }
+            if item.contains("tire") || item.contains("wheel") { return "tire" }
+            if item.contains("brake") { return "exclamationmark.brakesignal" }
+            if item.contains("battery") { return "minus.plus.batteryblock.fill" }
+            if item.contains("filter") { return "aqi.medium" }
+            if item.contains("wiper") || item.contains("windshield") { return "windshield.front.and.wiper" }
+            if item.contains("inspection") { return "checkmark.seal.fill" }
+            if item.contains("recall") { return "exclamationmark.triangle.fill" }
+            if item.contains("wash") || item.contains("interior") { return "sparkles" }
+            if item.contains("coolant") || item.contains("fluid") { return "thermometer.medium" }
+        }
+        return "wrench.and.screwdriver.fill"
+    }
+}
+
+// MARK: - Details
+
+struct DetailsCard: View {
+    let vehicle: Vehicle
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                CardHeader(title: "Vehicle Details", symbol: "info.circle")
+                if let vin = vehicle.vin {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("VIN").font(.caption).foregroundStyle(.secondary)
+                            Text(vin)
+                                .font(.body.monospaced().weight(.medium))
+                                .textSelection(.enabled)
+                        }
+                        Spacer()
+                        Button {
+                            copy(vin)
+                        } label: {
+                            Label("Copy", systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
+                    }
+                }
+                if !vehicle.notes.isEmpty {
+                    if vehicle.vin != nil { Divider() }
+                    Text(vehicle.notes)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+    }
+
+    private func copy(_ text: String) {
+        #if os(iOS)
+        UIPasteboard.general.string = text
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
     }
 }

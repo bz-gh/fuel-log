@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Observation
 
 /// Keeps the log in iCloud Drive as one JSON file per record:
@@ -31,6 +32,8 @@ public final class LogStore {
     public private(set) var services: [ServiceRecord] = []
     public private(set) var location: Location = .loading
     public var lastError: String?
+    /// Goes up on every reload, so photo views know to look again for pictures that finished downloading.
+    public private(set) var photoRevision = 0
 
     @ObservationIgnored private var root: URL?
     @ObservationIgnored private let io = DispatchQueue(label: "FuelLog.io")
@@ -42,6 +45,7 @@ public final class LogStore {
         case vehicles = "Vehicles"
         case fuel = "Fill-ups"
         case service = "Service"
+        case photos = "Photos"
     }
 
     public init() {}
@@ -136,8 +140,47 @@ public final class LogStore {
     public func delete(_ vehicle: Vehicle) {
         for e in fuelEntries(for: vehicle.id) { delete(e) }
         for r in services(for: vehicle.id) { delete(r) }
+        if let photo = vehicle.photoID { removeFile(photoFile(photo)) }
         vehicles.removeAll { $0.id == vehicle.id }
         remove(folder: .vehicles, id: vehicle.id)
+    }
+
+    // MARK: Photos
+
+    /// Sets or clears a vehicle's photo. Pass JPEG data, e.g. from `PhotoProcessing.jpeg(from:)`.
+    public func setPhoto(_ jpeg: Data?, for vehicleID: UUID) {
+        guard var v = vehicle(vehicleID) else { return }
+        let old = v.photoID
+        if let jpeg {
+            let id = UUID()
+            writeData(jpeg, to: photoFile(id))
+            v.photoID = id
+        } else {
+            v.photoID = nil
+        }
+        save(v)
+        if let old { removeFile(photoFile(old)) }
+    }
+
+    /// Loads a vehicle photo scaled so its long side is at most `maxPixel`. Returns nil while
+    /// iCloud is still downloading it; the next reload bumps `photoRevision` so callers can retry.
+    public func loadPhoto(_ id: UUID, maxPixel: Int) async -> CGImage? {
+        guard let url = photoFile(id) else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            let fm = FileManager.default
+            if !fm.fileExists(atPath: url.path) {
+                try? fm.startDownloadingUbiquitousItem(at: url)
+                return nil
+            }
+            var data: Data?
+            var err: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &err) { data = try? Data(contentsOf: $0) }
+            return data.flatMap { PhotoProcessing.thumbnail($0, maxPixel: maxPixel) }
+        }.value
+    }
+
+    private func photoFile(_ id: UUID) -> URL? {
+        root?.appending(path: Folder.photos.rawValue).appending(path: "\(id.uuidString).jpg")
     }
 
     // MARK: Import
@@ -198,6 +241,7 @@ public final class LogStore {
         vehicles = snapshot.vehicles
         fuelEntries = snapshot.fuel
         services = snapshot.services
+        photoRevision += 1
         sortAll()
         if let first = snapshot.errors.first {
             lastError = snapshot.errors.count == 1 ? first : "\(first) (and \(snapshot.errors.count - 1) more)"
@@ -258,14 +302,16 @@ public final class LogStore {
     private func write<T: Encodable>(_ value: T, folder: Folder, id: UUID) {
         guard let root else { return }
         let url = root.appending(path: folder.rawValue).appending(path: "\(id.uuidString).json")
-        let data: Data
         do {
-            data = try Self.encoder.encode(value)
+            writeData(try Self.encoder.encode(value), to: url)
         } catch {
             lastError = error.localizedDescription
-            return
         }
-        io.async {
+    }
+
+    private func writeData(_ data: Data, to url: URL?) {
+        guard let url else { return }
+        io.async { [weak self] in
             var coordError: NSError?
             var writeError: Error?
             NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordError) { u in
@@ -273,14 +319,17 @@ public final class LogStore {
             }
             if let err = writeError ?? coordError {
                 let message = "Couldn't save: \(err.localizedDescription)"
-                Task { @MainActor [weak self] in self?.lastError = message }
+                Task { @MainActor in self?.lastError = message }
             }
         }
     }
 
     private func remove(folder: Folder, id: UUID) {
-        guard let root else { return }
-        let url = root.appending(path: folder.rawValue).appending(path: "\(id.uuidString).json")
+        removeFile(root?.appending(path: folder.rawValue).appending(path: "\(id.uuidString).json"))
+    }
+
+    private func removeFile(_ url: URL?) {
+        guard let url else { return }
         io.async {
             var coordError: NSError?
             NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordError) { u in
@@ -293,7 +342,7 @@ public final class LogStore {
     private func startWatching() {
         let q = NSMetadataQuery()
         q.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
-        q.predicate = NSPredicate(format: "%K LIKE '*.json'", NSMetadataItemFSNameKey)
+        q.predicate = NSPredicate(format: "%K LIKE '*.json' OR %K LIKE '*.jpg'", NSMetadataItemFSNameKey, NSMetadataItemFSNameKey)
         for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: q, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.didChangeInCloud() }

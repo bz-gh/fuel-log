@@ -128,34 +128,46 @@ struct VehicleForm: View {
     @Environment(LogStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var vehicle: Vehicle
+    @State private var vin: String
     @State private var confirmingDelete = false
+    /// A newly picked photo (JPEG), saved along with the vehicle.
+    @State private var newPhoto: Data?
+    @State private var removePhoto = false
     let isNew: Bool
     var onSave: (Vehicle) -> Void = { _ in }
 
     init(vehicle: Vehicle, isNew: Bool, onSave: @escaping (Vehicle) -> Void = { _ in }) {
         _vehicle = State(initialValue: vehicle)
+        _vin = State(initialValue: vehicle.vin ?? "")
         self.isNew = isNew
         self.onSave = onSave
     }
+
+    private var cleanVIN: String {
+        vin.uppercased().filter { !$0.isWhitespace }
+    }
+
+    private var hasPhoto: Bool { newPhoto != nil || (vehicle.photoID != nil && !removePhoto) }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    HStack {
-                        Spacer()
-                        VStack(spacing: 8) {
-                            VehicleBadge(vehicle: vehicle, size: 72)
-                            Text(vehicle.name.isEmpty ? "New Vehicle" : vehicle.displayName)
-                                .font(.headline)
-                        }
-                        Spacer()
-                    }
-                    .listRowBackground(Color.clear)
+                    photoHeader
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                 }
-                Section {
-                    TextField("Make and model", text: $vehicle.name, prompt: Text("e.g. BMW X5"))
-                    NumberField("Year", value: $vehicle.year, format: .number.grouping(.never), prompt: Text("2026"))
+
+                Section("Vehicle") {
+                    LabeledContent {
+                        TextField("Make and model", text: $vehicle.name, prompt: Text("e.g. BMW X5"))
+                            .multilineTextAlignment(.trailing)
+                            .labelsHidden()
+                    } label: {
+                        Label("Make & model", systemImage: "car")
+                    }
+                    NumberField("Year", symbol: "calendar", value: $vehicle.year,
+                                format: .number.grouping(.never), prompt: Text("2026"))
                         .decimalKeyboard()
                     Picker("Status", selection: $vehicle.status) {
                         Text("Mine").tag(Vehicle.Status.active)
@@ -163,8 +175,37 @@ struct VehicleForm: View {
                         Text("Sold").tag(Vehicle.Status.sold)
                     }
                     .pickerStyle(.segmented)
-                    TextField("Notes", text: $vehicle.notes, axis: .vertical)
                 }
+
+                Section {
+                    LabeledContent {
+                        TextField("VIN", text: $vin, prompt: Text("17 characters"))
+                            .multilineTextAlignment(.trailing)
+                            .labelsHidden()
+                            .font(.body.monospaced())
+                            .autocorrectionDisabled()
+                            .onChange(of: vin) { _, new in
+                                let upper = new.uppercased()
+                                if upper != new { vin = upper }
+                            }
+                            #if os(iOS)
+                            .textInputAutocapitalization(.characters)
+                            #endif
+                    } label: {
+                        Label("VIN", systemImage: "barcode")
+                    }
+                    TextField("Notes", text: $vehicle.notes, prompt: Text("Plate, tire size, insurance…"), axis: .vertical)
+                } header: {
+                    Text("Details")
+                } footer: {
+                    if !cleanVIN.isEmpty && cleanVIN.count != 17 {
+                        Text("VINs are 17 characters. This one has \(cleanVIN.count).")
+                            .foregroundStyle(.orange)
+                    } else {
+                        Text("The VIN is on the driver's side of the dashboard, the door jamb, and your registration.")
+                    }
+                }
+
                 if !isNew {
                     Section {
                         Button("Delete Vehicle", role: .destructive) { confirmingDelete = true }
@@ -174,16 +215,14 @@ struct VehicleForm: View {
             .formStyle(.grouped)
             .keyboardDoneButton()
             .navigationTitle(isNew ? "New Vehicle" : "Edit Vehicle")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        vehicle.name = vehicle.name.trimmingCharacters(in: .whitespaces)
-                        store.save(vehicle)
-                        onSave(vehicle)
-                        dismiss()
-                    }
-                    .disabled(vehicle.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Save", action: save)
+                        .disabled(vehicle.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .confirmationDialog("Delete \(vehicle.displayName) and all of its fill-ups?",
@@ -195,6 +234,71 @@ struct VehicleForm: View {
             }
         }
         .sheetFrame()
+    }
+
+    private func save() {
+        vehicle.name = vehicle.name.trimmingCharacters(in: .whitespaces)
+        vehicle.vin = cleanVIN.isEmpty ? nil : cleanVIN
+        store.save(vehicle)
+        if let newPhoto {
+            store.setPhoto(newPhoto, for: vehicle.id)
+        } else if removePhoto {
+            store.setPhoto(nil, for: vehicle.id)
+        }
+        onSave(vehicle)
+        dismiss()
+    }
+
+    /// A large preview of the car's photo (or its coloured badge), with buttons to change it.
+    private var photoHeader: some View {
+        let tint = Theme.color(for: vehicle)
+        return ZStack(alignment: .bottomTrailing) {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(tint.gradient)
+                .overlay {
+                    if let newPhoto, let image = PhotoProcessing.thumbnail(newPhoto, maxPixel: 1200) {
+                        Image(decorative: image, scale: 1).resizable().scaledToFill()
+                    } else if let id = vehicle.photoID, !removePhoto {
+                        VehiclePhoto(photoID: id)
+                    } else {
+                        VStack(spacing: 8) {
+                            Image(systemName: Theme.symbol(for: vehicle))
+                                .font(.system(size: 44, weight: .semibold))
+                            Text(vehicle.name.isEmpty ? "New Vehicle" : vehicle.displayName)
+                                .font(.headline)
+                        }
+                        .foregroundStyle(.white)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 22, style: .continuous))
+                .frame(height: 190)
+
+            HStack(spacing: 8) {
+                if hasPhoto {
+                    Button {
+                        newPhoto = nil
+                        removePhoto = true
+                    } label: {
+                        Image(systemName: "trash")
+                            .padding(8)
+                    }
+                    .accessibilityLabel("Remove Photo")
+                }
+                PhotoPickerMenu { jpeg in
+                    newPhoto = jpeg
+                    removePhoto = false
+                } label: {
+                    Label(hasPhoto ? "Change Photo" : "Add Photo", systemImage: "camera.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .background(.black.opacity(0.35), in: .capsule)
+            .padding(12)
+        }
     }
 }
 
@@ -287,5 +391,188 @@ struct LiveMPGHeader: View {
     private var message: String {
         if isPartial { return "Partial fills count toward the next full tank" }
         return preview == nil ? "Real MPG appears as you type" : "Real MPG for this tank"
+    }
+}
+
+struct ServiceForm: View {
+    @Environment(LogStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var record: ServiceRecord
+    @State private var otherItem = ""
+    @State private var confirmingDelete = false
+    let isNew: Bool
+
+    init(record: ServiceRecord, isNew: Bool) {
+        _record = State(initialValue: record)
+        self.isNew = isNew
+    }
+
+    private var tint: Color { store.vehicle(record.vehicleID).map(Theme.color(for:)) ?? Theme.accent }
+
+    /// The highest odometer reading logged for this car, as a hint.
+    private var lastOdometer: Double? {
+        let fuel = store.fuelEntries(for: record.vehicleID).map(\.odometer)
+        let service = store.services(for: record.vehicleID).filter { $0.id != record.id }.compactMap(\.odometer)
+        return (fuel + service).max()
+    }
+
+    /// The common list plus anything else this record (or this car's history) already uses.
+    private var choices: [String] {
+        let used = store.services(for: record.vehicleID).flatMap(\.items) + record.items
+        var seen = Set<String>()
+        return (ServiceRecord.commonItems + used).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    private var canSave: Bool {
+        !record.items.isEmpty || !record.notes.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker(selection: $record.date, displayedComponents: .date) { Label("Date", systemImage: "calendar") }
+                    NumberField("Odometer", symbol: "road.lanes", value: $record.odometer, format: .number,
+                                prompt: Text(lastOdometer.map { "Last \(Fmt.miles($0))" } ?? "Miles"))
+                        .decimalKeyboard()
+                    NumberField("Cost", symbol: "creditcard", value: $record.cost, format: .number, prompt: Text("$0.00"))
+                        .decimalKeyboard()
+                    LabeledContent {
+                        TextField("Shop", text: $record.location, prompt: Text("Dealer, shop, DIY"))
+                            .multilineTextAlignment(.trailing)
+                            .labelsHidden()
+                    } label: {
+                        Label("Shop", systemImage: "mappin.and.ellipse")
+                    }
+                }
+
+                Section {
+                    FlowLayout(spacing: 8) {
+                        ForEach(choices, id: \.self) { item in
+                            let on = record.items.contains(item)
+                            Button { toggle(item) } label: {
+                                HStack(spacing: 4) {
+                                    if on { Image(systemName: "checkmark") }
+                                    Text(item)
+                                }
+                                .font(.subheadline.weight(on ? .semibold : .regular))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .foregroundStyle(on ? .white : .primary)
+                                .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .capsule)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    HStack {
+                        TextField("Something else", text: $otherItem, prompt: Text("Add something else…"))
+                            .onSubmit(addOther)
+                        Button("Add", action: addOther)
+                            .disabled(otherItem.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: {
+                    Text("What was done")
+                }
+
+                Section("Notes") {
+                    TextField("Notes", text: $record.notes, prompt: Text("Parts, warranty, next due…"), axis: .vertical)
+                        .lineLimit(3...)
+                }
+
+                if !isNew {
+                    Section {
+                        Button("Delete Service Record", role: .destructive) { confirmingDelete = true }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .keyboardDoneButton()
+            .navigationTitle(isNew ? "New Service" : "Edit Service")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        addOther()
+                        record.location = record.location.trimmingCharacters(in: .whitespaces)
+                        store.save(record)
+                        dismiss()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+            .confirmationDialog("Delete this service record?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    store.delete(record)
+                    dismiss()
+                }
+            }
+        }
+        .sheetFrame()
+    }
+
+    private func toggle(_ item: String) {
+        if let i = record.items.firstIndex(of: item) {
+            record.items.remove(at: i)
+        } else {
+            record.items.append(item)
+        }
+    }
+
+    private func addOther() {
+        let item = otherItem.trimmingCharacters(in: .whitespaces)
+        guard !item.isEmpty else { return }
+        if !record.items.contains(item) { record.items.append(item) }
+        otherItem = ""
+    }
+}
+
+/// Lays children out left to right, wrapping onto new lines like text.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map { $0.width }.max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let extra = rows[rows.count - 1].indices.isEmpty ? size.width : size.width + spacing
+            if rows[rows.count - 1].width + extra > width, !rows[rows.count - 1].indices.isEmpty {
+                rows.append(Row())
+            }
+            let added = rows[rows.count - 1].indices.isEmpty ? size.width : size.width + spacing
+            rows[rows.count - 1].indices.append(index)
+            rows[rows.count - 1].width += added
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+        }
+        return rows.filter { !$0.indices.isEmpty }
     }
 }

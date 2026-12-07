@@ -19,17 +19,25 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     public var year: Int?
     public var status: Status
     public var notes: String
+    /// Vehicle identification number. Optional so records saved before it existed still load.
+    public var vin: String?
+    /// Names the car's photo file (`Photos/<photoID>.jpg`). A new ID is used for every new photo,
+    /// so other devices never show a stale cached picture.
+    public var photoID: UUID?
     /// Original vehicle name from an imported file; used to avoid duplicates on re-import.
     public var importKey: String?
     public var modifiedAt: Date
 
     public init(id: UUID = UUID(), name: String, year: Int? = nil, status: Status = .active,
-                notes: String = "", importKey: String? = nil, modifiedAt: Date = .now) {
+                notes: String = "", vin: String? = nil, photoID: UUID? = nil,
+                importKey: String? = nil, modifiedAt: Date = .now) {
         self.id = id
         self.name = name
         self.year = year
         self.status = status
         self.notes = notes
+        self.vin = vin
+        self.photoID = photoID
         self.importKey = importKey
         self.modifiedAt = modifiedAt
     }
@@ -118,5 +126,37 @@ public struct ServiceRecord: Codable, Identifiable, Hashable, Sendable {
         self.notes = notes
         self.importKey = importKey
         self.modifiedAt = modifiedAt
+    }
+}
+
+extension ServiceRecord {
+    /// Common jobs, named the way Fuelly names them so imported history lines up.
+    public static let commonItems = [
+        "Engine Oil", "Oil Filter", "Tire Rotation", "Inspection", "Air Filter", "Cabin Air Filter",
+        "Brake Pads", "Brake Fluid", "Tires", "Wheel Alignment", "Battery", "Windshield Wipers",
+        "Coolant", "Transmission Fluid", "Spark Plugs", "Recall", "Car Wash",
+    ]
+}
+
+/// When each kind of service was last done on a vehicle.
+public struct LastService: Hashable, Sendable {
+    public let item: String
+    public let date: Date
+    public let odometer: Double?
+
+    /// The most recent record for every item, most important jobs first, then most recent.
+    public static func latest(in records: [ServiceRecord]) -> [LastService] {
+        var latest: [String: LastService] = [:]
+        for r in records {
+            for item in r.items where !item.isEmpty {
+                if let seen = latest[item], seen.date >= r.date { continue }
+                latest[item] = LastService(item: item, date: r.date, odometer: r.odometer)
+            }
+        }
+        let rank = Dictionary(uniqueKeysWithValues: ServiceRecord.commonItems.enumerated().map { ($1, $0) })
+        return latest.values.sorted {
+            let a = rank[$0.item] ?? .max, b = rank[$1.item] ?? .max
+            return a != b ? a < b : $0.date > $1.date
+        }
     }
 }

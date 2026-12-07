@@ -20,7 +20,11 @@ Data lives in iCloud Drive as one small JSON file per record, inside a
 Fuel Log/Vehicles/<id>.json
 Fuel Log/Fill-ups/<id>.json
 Fuel Log/Service/<id>.json
+Fuel Log/Photos/<photo-id>.jpg
 ```
+
+Car photos are shrunk to 2048 px JPEGs (a few hundred KB) before saving. Each new photo
+gets a new file name, so other devices never show an out-of-date picture.
 
 There's no server. Separate files mean edits on different devices don't
 conflict; if the same record is edited in two places, the newest copy wins.
@@ -36,12 +40,22 @@ device and says so at the bottom of the sidebar.
 3. `xcodegen generate`, open `FuelLog.xcodeproj`, and run. Automatic signing
    registers the iCloud container.
 
+For test runs, set `FUELLOG_LOCAL=1` in the scheme's environment to keep data out of
+iCloud Drive, and `FUELLOG_IMPORT=/path/to/export.csv` to import at launch (Debug only).
+
 ## Importing
 
 Use **+ › Import Fuelly / GasBuddy CSV…**. Re-importing the same file is safe:
 rows already imported are skipped. A note that contains only a number (for
 example `19.9`) is imported as that fill-up's dashboard MPG. A Fuelly "Reset"
 fill-up becomes "missed logging the previous fill-up".
+
+## Maintenance
+
+Each car's page has a Maintenance section: tap **Log Service** to record a job, pick
+what was done from the common list (or add your own), and the tiles above the history
+show when each job was last done, in miles and time. Imported Fuelly service records use
+the same names, so history lines up.
 
 ## MPG rules
 
