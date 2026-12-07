@@ -37,19 +37,28 @@ struct FillUpForm: View {
 
     private var isValid: Bool { (odometer ?? 0) > 0 && (gallons ?? 0) > 0 }
 
+    private var tint: Color { store.vehicle(entry.vehicleID).map(Theme.color(for:)) ?? Theme.accent }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Date", selection: $entry.date)
-                    NumberField("Odometer", value: $odometer, format: .number, prompt: Text(lastOdometer.map { "Last: \(Fmt.miles($0))" } ?? "Miles"))
+                    LiveMPGHeader(preview: preview, isPartial: entry.fill == .partial, tint: tint)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Rectangle().fill(tint.gradient))
+                }
+
+                Section("Fill-up") {
+                    DatePicker(selection: $entry.date) { Label("Date", systemImage: "calendar") }
+                    NumberField("Odometer", symbol: "road.lanes", value: $odometer, format: .number,
+                                prompt: Text(lastOdometer.map { "Last \(Fmt.miles($0))" } ?? "Miles"))
                         .decimalKeyboard()
-                    NumberField("Gallons", value: $gallons, format: .number, prompt: Text("0.000"))
+                    NumberField("Gallons", symbol: "drop.fill", value: $gallons, format: .number, prompt: Text("0.000"))
                         .decimalKeyboard()
-                    NumberField("Price per gallon", value: $entry.pricePerGallon, format: .number, prompt: Text("$0.000"))
+                    NumberField("Price / gal", symbol: "dollarsign.circle", value: $entry.pricePerGallon, format: .number, prompt: Text("0.000"))
                         .decimalKeyboard()
-                    NumberField("Total cost", value: $entry.totalCost, format: .number,
-                              prompt: Text(draft.cost.map { Fmt.money($0) } ?? "$0.00"))
+                    NumberField("Total", symbol: "creditcard", value: $entry.totalCost, format: .number,
+                                prompt: Text(draft.cost.map { Fmt.money($0) } ?? "$0.00"))
                         .decimalKeyboard()
                 }
 
@@ -59,31 +68,29 @@ struct FillUpForm: View {
                         Text("Partial").tag(FuelEntry.Fill.partial)
                     }
                     .pickerStyle(.segmented)
-                    Toggle("Missed logging the previous fill-up", isOn: $entry.missedPrevious)
+                    .listRowSeparator(.hidden)
+                    Toggle(isOn: $entry.missedPrevious) {
+                        Label("Missed logging the last fill-up", systemImage: "exclamationmark.arrow.circlepath")
+                    }
                 }
 
                 Section {
-                    NumberField("Dashboard MPG", value: $entry.dashboardMPG, format: .number, prompt: Text("Trip computer reading"))
+                    NumberField("Dashboard MPG", symbol: "gauge.with.needle", value: $entry.dashboardMPG,
+                                format: .number, prompt: Text("Trip computer"))
                         .decimalKeyboard()
-                    LabeledContent("Real MPG", value: preview.map { Fmt.mpg($0.mpg) } ?? "—")
-                    if let pct = preview?.dashboardErrorPercent {
-                        LabeledContent("Dashboard is off by") {
-                            Text(Fmt.percent(pct)).foregroundStyle(Fmt.errorColor(pct))
-                        }
-                    }
                 } header: {
-                    Text("Economy")
+                    Text("Trip Computer")
                 } footer: {
                     Text("Reset the trip computer at every full fill-up, then enter what it read for this tank before resetting it again.")
                 }
 
                 Section("Details") {
-                    Picker("Octane", selection: $entry.octane) {
+                    Picker(selection: $entry.octane) {
                         Text("—").tag(Int?.none)
                         ForEach([87, 89, 91, 93], id: \.self) { Text("\($0)").tag(Int?.some($0)) }
-                    }
-                    LabeledContent("Station") { TextField("Station", text: $entry.station, prompt: Text("Shell, Costco…")).multilineTextAlignment(.trailing).labelsHidden() }
-                    LabeledContent("Payment") { TextField("Payment", text: $entry.paymentType, prompt: Text("Visa")).multilineTextAlignment(.trailing).labelsHidden() }
+                    } label: { Label("Octane", systemImage: "flame") }
+                    LabeledContent { TextField("Station", text: $entry.station, prompt: Text("Shell, Costco…")).multilineTextAlignment(.trailing).labelsHidden() } label: { Label("Station", systemImage: "mappin.and.ellipse") }
+                    LabeledContent { TextField("Payment", text: $entry.paymentType, prompt: Text("Visa")).multilineTextAlignment(.trailing).labelsHidden() } label: { Label("Payment", systemImage: "wallet.bifold") }
                     TextField("Notes", text: $entry.notes, axis: .vertical)
                 }
 
@@ -99,6 +106,9 @@ struct FillUpForm: View {
             .formStyle(.grouped)
             .keyboardDoneButton()
             .navigationTitle(isNew ? "New Fill-up" : "Edit Fill-up")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -132,6 +142,18 @@ struct VehicleForm: View {
         NavigationStack {
             Form {
                 Section {
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 8) {
+                            VehicleBadge(vehicle: vehicle, size: 72)
+                            Text(vehicle.name.isEmpty ? "New Vehicle" : vehicle.displayName)
+                                .font(.headline)
+                        }
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                Section {
                     TextField("Make and model", text: $vehicle.name, prompt: Text("e.g. BMW X5"))
                     NumberField("Year", value: $vehicle.year, format: .number.grouping(.never), prompt: Text("2026"))
                         .decimalKeyboard()
@@ -140,6 +162,7 @@ struct VehicleForm: View {
                         Text("Rental").tag(Vehicle.Status.rental)
                         Text("Sold").tag(Vehicle.Status.sold)
                     }
+                    .pickerStyle(.segmented)
                     TextField("Notes", text: $vehicle.notes, axis: .vertical)
                 }
                 if !isNew {
@@ -179,13 +202,15 @@ struct VehicleForm: View {
 /// Save straight after typing never loses the last field.
 struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String {
     let label: String
+    let symbol: String?
     @Binding var value: F.FormatInput?
     let format: F
     let prompt: Text
     @State private var text: String
 
-    init(_ label: String, value: Binding<F.FormatInput?>, format: F, prompt: Text) {
+    init(_ label: String, symbol: String? = nil, value: Binding<F.FormatInput?>, format: F, prompt: Text) {
         self.label = label
+        self.symbol = symbol
         self._value = value
         self.format = format
         self.prompt = prompt
@@ -193,14 +218,17 @@ struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String
     }
 
     var body: some View {
-        LabeledContent(label) {
+        LabeledContent {
             TextField(label, text: $text, prompt: prompt)
                 .multilineTextAlignment(.trailing)
                 .labelsHidden()
+                .monospacedDigit()
                 .onChange(of: text) { _, new in
                     let trimmed = new.trimmingCharacters(in: .whitespaces)
                     value = trimmed.isEmpty ? nil : try? format.parseStrategy.parse(trimmed)
                 }
+        } label: {
+            if let symbol { Label(label, systemImage: symbol) } else { Text(label) }
         }
     }
 }
@@ -221,5 +249,43 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+/// The coloured banner at the top of the fill-up form that shows this tank's MPG as you type.
+struct LiveMPGHeader: View {
+    let preview: TankResult?
+    let isPartial: Bool
+    let tint: Color
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(preview.map { Fmt.mpg($0.mpg) } ?? "—")
+                    .font(Theme.number(54))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("MPG").font(Theme.number(18, .semibold)).opacity(0.85)
+            }
+            .animation(.snappy, value: preview?.mpg)
+
+            if let pct = preview?.dashboardErrorPercent, let dash = preview?.dashboardMPG {
+                Label("Dashboard says \(Fmt.mpg(dash)) · \(Fmt.percent(pct))", systemImage: "gauge.with.needle")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.white.opacity(0.2), in: .capsule)
+            } else {
+                Text(message).font(.subheadline).opacity(0.85)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+    }
+
+    private var message: String {
+        if isPartial { return "Partial fills count toward the next full tank" }
+        return preview == nil ? "Real MPG appears as you type" : "Real MPG for this tank"
     }
 }

@@ -8,19 +8,23 @@
 
 /* Begin PBXBuildFile section */
 		19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05933928E604411BDEF328E2 /* FuelLogApp.swift */; };
+		652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9FFDE4B10636EC29D0F85D /* Theme.swift */; };
 		952F3DC0CD713794907B8608 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2575DB878A89EEE88C28951A /* ContentView.swift */; };
 		B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */; };
 		D419E3B0604EAE56B187A20F /* Forms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F81ABF689E08549A8978C9 /* Forms.swift */; };
 		D5301859743A0A1630810A5C /* FuelLogCore in Frameworks */ = {isa = PBXBuildFile; productRef = CD759C314CE21FB820ED03CA /* FuelLogCore */; };
+		D544721FCEB4E1B617FF1014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0F074594BD733D8E9975E6E3 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0356EB2B8EEE2CFFE24AFB15 /* FuelLog.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FuelLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		05933928E604411BDEF328E2 /* FuelLogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuelLogApp.swift; sourceTree = "<group>"; };
+		0F074594BD733D8E9975E6E3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleDetailView.swift; sourceTree = "<group>"; };
 		2575DB878A89EEE88C28951A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		27F81ABF689E08549A8978C9 /* Forms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Forms.swift; sourceTree = "<group>"; };
 		3FEC686D14D04131FD93E725 /* FuelLogCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FuelLogCore; path = FuelLogCore; sourceTree = SOURCE_ROOT; };
+		8C9FFDE4B10636EC29D0F85D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -47,6 +51,7 @@
 		204242D323DC4368231E9059 /* FuelLog */ = {
 			isa = PBXGroup;
 			children = (
+				0F074594BD733D8E9975E6E3 /* Assets.xcassets */,
 				05933928E604411BDEF328E2 /* FuelLogApp.swift */,
 				617AD9B4A3CC789D6DA3A71E /* Views */,
 			);
@@ -58,6 +63,7 @@
 			children = (
 				2575DB878A89EEE88C28951A /* ContentView.swift */,
 				27F81ABF689E08549A8978C9 /* Forms.swift */,
+				8C9FFDE4B10636EC29D0F85D /* Theme.swift */,
 				10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */,
 			);
 			path = Views;
@@ -87,6 +93,7 @@
 			buildConfigurationList = 2433689B741F05C8250A2746 /* Build configuration list for PBXNativeTarget "FuelLog" */;
 			buildPhases = (
 				04379C73445BDFFA150CA9F3 /* Sources */,
+				98B6A4AF00D18A346A621F8B /* Resources */,
 				5ABFA0DC7946447164DFA682 /* Frameworks */,
 			);
 			buildRules = (
@@ -138,6 +145,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		98B6A4AF00D18A346A621F8B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D544721FCEB4E1B617FF1014 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		04379C73445BDFFA150CA9F3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -146,6 +164,7 @@
 				952F3DC0CD713794907B8608 /* ContentView.swift in Sources */,
 				D419E3B0604EAE56B187A20F /* Forms.swift in Sources */,
 				19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */,
+				652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */,
 				B10C1214071EABD7066F8E18 /* VehicleDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -156,7 +175,7 @@
 		05C21AA6612DAE09EF0751F2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "FuelLog/FuelLog-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "FuelLog/FuelLog-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -310,7 +329,7 @@
 		E031667F3E58A73E18E2058C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "FuelLog/FuelLog-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "FuelLog/FuelLog-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";

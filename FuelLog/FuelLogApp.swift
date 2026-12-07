@@ -9,6 +9,7 @@ struct FuelLogApp: App {
         WindowGroup {
             ContentView()
                 .environment(store)
+                .tint(Theme.accent)
                 .task {
                     await store.start()
                     #if DEBUG

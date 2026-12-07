@@ -35,4 +35,4 @@ targets:
         CODE_SIGN_ENTITLEMENTS: FuelLog/FuelLog-iOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": FuelLog/FuelLog-macOS.entitlements
         ENABLE_HARDENED_RUNTIME: YES
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

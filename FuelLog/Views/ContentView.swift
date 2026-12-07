@@ -13,6 +13,14 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                if !store.vehicles.isEmpty {
+                    Section {
+                        YearOverview()
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
+                }
                 ForEach(Vehicle.Status.allCases, id: \.self) { status in
                     let group = store.vehicles.filter { $0.status == status }
                     if !group.isEmpty {
@@ -106,11 +114,68 @@ struct VehicleRow: View {
     var body: some View {
         let entries = store.fuelEntries(for: vehicle.id)
         let summary = Economy.summary(entries)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(vehicle.displayName)
-            Text("\(Fmt.mpg(summary.averageMPG)) mpg · \(entries.count) fill-ups")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            VehicleBadge(vehicle: vehicle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(vehicle.displayName)
+                    .font(.body.weight(.medium))
+                    .lineLimit(1)
+                Text(subtitle(entries))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let mpg = summary.averageMPG {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(Fmt.mpg(mpg)).font(Theme.number(17, .semibold)).monospacedDigit()
+                    Text("MPG").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 3)
+        .opacity(vehicle.status == .sold ? 0.7 : 1)
+    }
+
+    private func subtitle(_ entries: [FuelEntry]) -> String {
+        guard let last = entries.first else { return "No fill-ups yet" }
+        let n = entries.count
+        return "\(n) fill-up\(n == 1 ? "" : "s") · \(last.date.formatted(.dateTime.month(.abbreviated).year()))"
+    }
+}
+
+/// Totals across every vehicle for the current year, shown at the top of the sidebar.
+struct YearOverview: View {
+    @Environment(LogStore.self) private var store
+
+    var body: some View {
+        let year = Calendar.current.component(.year, from: .now)
+        let thisYear = store.fuelEntries.filter { Calendar.current.component(.year, from: $0.date) == year }
+        let spend = thisYear.compactMap(\.cost).reduce(0, +)
+        let gallons = thisYear.map(\.gallons).reduce(0, +)
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: "\(year) so far")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .textCase(.uppercase)
+            HStack(alignment: .firstTextBaseline) {
+                metric(Fmt.money(spend).replacingOccurrences(of: ".00", with: ""), "fuel")
+                Spacer()
+                metric(Fmt.gallons(gallons.rounded()), "gallons")
+                Spacer()
+                metric("\(thisYear.count)", "fill-ups")
+            }
+        }
+        .padding(14)
+        .foregroundStyle(.white)
+        .background(Theme.accent.gradient, in: .rect(cornerRadius: 18, style: .continuous))
+    }
+
+    private func metric(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(Theme.number(20)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.caption2).foregroundStyle(.white.opacity(0.8))
         }
     }
 }
