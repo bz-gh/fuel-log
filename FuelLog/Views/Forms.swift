@@ -7,6 +7,8 @@ struct FillUpForm: View {
     @State private var entry: FuelEntry
     @State private var odometer: Double?
     @State private var gallons: Double?
+    /// What the last scan filled in, shown under the scan buttons.
+    @State private var scanned: PumpReading?
     let isNew: Bool
 
     init(entry: FuelEntry, isNew: Bool) {
@@ -46,6 +48,25 @@ struct FillUpForm: View {
                     LiveMPGHeader(preview: preview, isPartial: entry.fill == .partial, tint: tint)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Rectangle().fill(Theme.panel(tint)))
+                }
+
+                Section {
+                    ScanButtons(tint: tint) { reading in
+                        withAnimation {
+                            gallons = reading.gallons
+                            entry.pricePerGallon = reading.pricePerGallon
+                            entry.totalCost = reading.total
+                            scanned = reading
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                } footer: {
+                    if let scanned {
+                        ScanResultNote(reading: scanned)
+                    } else {
+                        Text("Read gallons, price and total from the pump or your receipt. It all happens on this device.")
+                    }
                 }
 
                 Section("Fill-up") {
@@ -428,7 +449,7 @@ struct OptionalDateRow: View {
 
 /// A labelled, right-aligned number field. Updates its value on every keystroke, so tapping
 /// Save straight after typing never loses the last field.
-struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String {
+struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String, F.FormatInput: Equatable {
     let label: String
     let symbol: String?
     @Binding var value: F.FormatInput?
@@ -454,6 +475,12 @@ struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String
                 .onChange(of: text) { _, new in
                     let trimmed = new.trimmingCharacters(in: .whitespaces)
                     value = trimmed.isEmpty ? nil : try? format.parseStrategy.parse(trimmed)
+                }
+                // Set from elsewhere (e.g. a scan): show the new value.
+                .onChange(of: value) { _, new in
+                    let trimmed = text.trimmingCharacters(in: .whitespaces)
+                    let shown = trimmed.isEmpty ? nil : try? format.parseStrategy.parse(trimmed)
+                    if shown != new { text = new.map { format.format($0) } ?? "" }
                 }
         } label: {
             if let symbol { Label(label, systemImage: symbol) } else { Text(label) }
