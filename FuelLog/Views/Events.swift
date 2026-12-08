@@ -128,7 +128,13 @@ struct EventRow: View {
             .frame(width: 30)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(event.displayTitle).font(.subheadline.weight(.semibold))
+                HStack(spacing: 5) {
+                    Text(event.displayTitle).font(.subheadline.weight(.semibold))
+                    if let n = event.photoIDs?.count, n > 0 {
+                        Label("\(n)", systemImage: "photo").labelStyle(.titleAndIcon)
+                            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                }
                 Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if !event.notes.isEmpty {
                     Text(event.notes).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -162,10 +168,12 @@ struct EventForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var event: VehicleEvent
     @State private var confirmingDelete = false
+    @State private var photos: AttachmentDraft
     let isNew: Bool
 
     init(event: VehicleEvent, isNew: Bool) {
         _event = State(initialValue: event)
+        _photos = State(initialValue: AttachmentDraft(event.photoIDs))
         self.isNew = isNew
     }
 
@@ -211,10 +219,23 @@ struct EventForm: View {
                     NumberField(event.kind.amountLabel, symbol: "dollarsign.circle", value: $event.amount, format: .number,
                                 prompt: Text("$0"))
                         .decimalKeyboard()
+                    if !store.drivers.isEmpty {
+                        DriverPicker(driverID: $event.driverID, title: "Driver")
+                    }
                     TextField("Notes", text: $event.notes, prompt: Text("Where, who, what was done…"), axis: .vertical)
                 } footer: {
                     if event.kind == .sold, vehicle?.status != .sold {
                         Text("Saving this also marks \(vehicle?.displayName ?? "the vehicle") as Sold.")
+                    }
+                }
+
+                Section {
+                    AttachmentEditor(draft: $photos)
+                } header: {
+                    Text("Photos")
+                } footer: {
+                    if event.kind == .accident {
+                        Text("Photograph the damage, the scene, and the other driver's license, insurance card and plate.")
                     }
                 }
 
@@ -234,6 +255,7 @@ struct EventForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        event.photoIDs = photos.commit(to: store)
                         store.save(event)
                         dismiss()
                     }

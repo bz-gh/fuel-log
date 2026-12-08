@@ -97,9 +97,13 @@ struct SettingsView: View {
                     Text(storageFooter)
                 }
 
+                PrivacyLockSection()
+
+                BackupSection()
+
                 Section("About") {
                     LabeledContent("Version", value: versionText)
-                    Text("Fuel Log has no accounts, ads, or tracking. Nothing you log is sent anywhere except your own iCloud Drive.")
+                    Text("Fuel Log has no accounts, ads, or tracking. What you log goes only to your own iCloud Drive. Looking up a VIN or checking recalls sends just the VIN, or the make, model and year, to NHTSA's public vehicle database.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -116,7 +120,7 @@ struct SettingsView: View {
         .dataTransfer(importing: $importing, exporting: $exporting)
         .task { await refreshNotifications() }
         #if os(macOS)
-        .frame(width: 480, height: 560)
+        .frame(width: 520, height: 680)
         #endif
     }
 
@@ -138,7 +142,7 @@ struct SettingsView: View {
     }
 
     private var storageFooter: String {
-        let export = "Export makes a spreadsheet-friendly CSV you can import again at any time."
+        let export = "Export CSV makes a spreadsheet of fill-ups and services; use a backup to keep everything."
         if store.location == .iCloud {
             return "Your log is stored as small files in the Fuel Log folder in iCloud Drive, so you can always see it in Files or Finder. " + export
         }

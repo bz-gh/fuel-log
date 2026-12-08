@@ -14,7 +14,18 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSCameraUsageDescription</key><string>Fuel Log reads gallons, price and total from the pump display or your receipt, and scans driver's licenses and insurance cards. Pump and receipt images are read on this device and never stored; card scans are saved only to your own iCloud Drive.</string>
+	<key>NSFaceIDUsageDescription</key><string>Fuel Log can ask for Face ID before showing drivers' license details and pictures of your cards.</string>
 	<key>UILaunchScreen</key><dict/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>com.brianzandy.fuellog.backup</string>
+			<key>UTTypeDescription</key><string>Fuel Log Backup</string>
+			<key>UTTypeConformsTo</key><array><string>public.json</string><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>fuellogbackup</string></array></dict>
+		</dict>
+	</array>
 	<key>UISupportedInterfaceOrientations~iphone</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

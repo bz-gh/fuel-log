@@ -35,6 +35,8 @@ public final class LogStore {
     public private(set) var events: [VehicleEvent] = []
     /// Alphabetical.
     public private(set) var drivers: [Driver] = []
+    /// Newest first.
+    public private(set) var expenses: [Expense] = []
     /// Goes up on every change, local or from iCloud, so the app can react (e.g. reschedule notifications).
     public private(set) var changeCount = 0
     public private(set) var location: Location = .loading
@@ -65,6 +67,7 @@ public final class LogStore {
         case reminders = "Reminders"
         case events = "Events"
         case drivers = "Drivers"
+        case expenses = "Expenses"
     }
 
     public init() {}
@@ -120,6 +123,16 @@ public final class LogStore {
 
     public func fuelEntries(for vehicleID: UUID) -> [FuelEntry] {
         fuelEntries.filter { $0.vehicleID == vehicleID }
+    }
+
+    public func expenses(for vehicleID: UUID) -> [Expense] {
+        expenses.filter { $0.vehicleID == vehicleID }
+    }
+
+    /// Everything this car has cost so far.
+    public func ownershipCost(for vehicleID: UUID, now: Date = .now) -> OwnershipCost {
+        OwnershipCost(fuel: fuelEntries(for: vehicleID), services: services(for: vehicleID),
+                      expenses: expenses(for: vehicleID), events: events(for: vehicleID), now: now)
     }
 
     public func driver(_ id: UUID?) -> Driver? {
@@ -208,6 +221,19 @@ public final class LogStore {
         write(d, folder: .drivers, id: d.id)
     }
 
+    public func save(_ expense: Expense) {
+        var e = expense
+        e.modifiedAt = .now
+        upsert(e, into: &expenses)
+        sortAll()
+        write(e, folder: .expenses, id: e.id)
+    }
+
+    public func delete(_ expense: Expense) {
+        expenses.removeAll { $0.id == expense.id }
+        remove(folder: .expenses, id: expense.id)
+    }
+
     /// Deletes a driver and the pictures of their license.
     public func delete(_ driver: Driver) {
         for photo in driver.licensePhotos?.all ?? [] { removeFile(photoFile(photo)) }
@@ -216,6 +242,7 @@ public final class LogStore {
     }
 
     public func delete(_ event: VehicleEvent) {
+        deletePhotos(event.photoIDs ?? [])
         events.removeAll { $0.id == event.id }
         remove(folder: .events, id: event.id)
     }
@@ -231,6 +258,7 @@ public final class LogStore {
     }
 
     public func delete(_ record: ServiceRecord) {
+        deletePhotos(record.photoIDs ?? [])
         services.removeAll { $0.id == record.id }
         remove(folder: .service, id: record.id)
     }
@@ -252,6 +280,7 @@ public final class LogStore {
         for r in services(for: vehicle.id) { delete(r) }
         for r in reminders(for: vehicle.id) { delete(r) }
         for e in events(for: vehicle.id) { delete(e) }
+        for e in expenses(for: vehicle.id) { delete(e) }
         if let photo = vehicle.photoID { removeFile(photoFile(photo)) }
         for photo in vehicle.info?.cardPhotoIDs ?? [] { removeFile(photoFile(photo)) }
         vehicles.removeAll { $0.id == vehicle.id }
@@ -299,6 +328,19 @@ public final class LogStore {
         save(d)
     }
 
+    /// Saves pictures (JPEG) for a record and returns their IDs, for `photoIDs`.
+    public func savePhotos(_ jpegs: [Data]) -> [UUID] {
+        jpegs.map { jpeg in
+            let id = UUID()
+            writeData(jpeg, to: photoFile(id))
+            return id
+        }
+    }
+
+    public func deletePhotos(_ ids: [UUID]) {
+        for id in ids { removeFile(photoFile(id)) }
+    }
+
     /// Writes the new picture (if any) under a fresh ID, deletes the old one, and returns the new ID.
     private func replacePhoto(_ old: UUID?, with jpeg: Data?) -> UUID? {
         var new: UUID?
@@ -330,6 +372,107 @@ public final class LogStore {
 
     private func photoFile(_ id: UUID) -> URL? {
         root?.appending(path: Folder.photos.rawValue).appending(path: "\(id.uuidString).jpg")
+    }
+
+    // MARK: Backup
+
+    public struct RestoreSummary: Sendable, Equatable {
+        public var added = 0
+        public var updated = 0
+        public var unchanged = 0
+        public var photos = 0
+    }
+
+    /// Every photo the log refers to.
+    public var allPhotoIDs: Set<UUID> {
+        var ids = Set(vehicles.compactMap(\.photoID))
+        for v in vehicles { ids.formUnion(v.info?.cardPhotoIDs ?? []) }
+        for d in drivers { ids.formUnion(d.licensePhotos?.all ?? []) }
+        for r in services { ids.formUnion(r.photoIDs ?? []) }
+        for e in events { ids.formUnion(e.photoIDs ?? []) }
+        return ids
+    }
+
+    /// The whole log and its photos as one file. Photos still downloading from iCloud are left out
+    /// (`missingPhotos` says how many).
+    public func makeBackup() async -> (data: Data, missingPhotos: Int) {
+        var backup = Backup(vehicles: vehicles, fuel: fuelEntries, services: services, reminders: reminders,
+                            events: events, drivers: drivers, expenses: expenses)
+        let files = allPhotoIDs.compactMap { id in photoFile(id).map { (id, $0) } }
+        let (photos, missing) = await withCheckedContinuation { (c: CheckedContinuation<([String: Data], Int), Never>) in
+            io.async {
+                var out: [String: Data] = [:]
+                var missing = 0
+                for (id, url) in files {
+                    var data: Data?
+                    var err: NSError?
+                    NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &err) { data = try? Data(contentsOf: $0) }
+                    if let data { out[id.uuidString] = data } else {
+                        missing += 1
+                        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                    }
+                }
+                c.resume(returning: (out, missing))
+            }
+        }
+        backup.photos = photos
+        let data = (try? Self.encoder.encode(backup)) ?? Data()
+        return (data, missing)
+    }
+
+    public enum RestoreError: Error, LocalizedError {
+        case notABackup, tooNew
+        public var errorDescription: String? {
+            switch self {
+            case .notABackup: "That file isn't a Fuel Log backup."
+            case .tooNew: "That backup was made by a newer version of Fuel Log. Update the app, then try again."
+            }
+        }
+    }
+
+    /// Reads a backup without changing anything, e.g. to describe it before restoring.
+    nonisolated public static func readBackup(_ data: Data) throws -> Backup {
+        guard let backup = try? decoder.decode(Backup.self, from: data) else { throw RestoreError.notABackup }
+        guard backup.version <= Backup.currentVersion else { throw RestoreError.tooNew }
+        return backup
+    }
+
+    /// Brings back everything in a backup. Never deletes: records missing from the log are added,
+    /// and a record that is in both keeps whichever copy was changed last. Restoring twice is harmless.
+    @discardableResult
+    public func restore(_ data: Data) throws -> RestoreSummary {
+        let b = try Self.readBackup(data)
+        var s = RestoreSummary()
+        func merge<T: Identifiable & Equatable>(_ items: [T], into current: [T], modified: (T) -> Date, save: (T) -> Void) where T.ID == UUID {
+            let byID = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            for item in items {
+                if let mine = byID[item.id] {
+                    if mine == item || modified(mine) >= modified(item) { s.unchanged += 1; continue }
+                    s.updated += 1
+                } else {
+                    s.added += 1
+                }
+                save(item)
+            }
+        }
+        // Saving stamps "now" as the change time; keep the backup's own stamp instead.
+        merge(b.vehicles, into: vehicles, modified: \.modifiedAt) { v in upsert(v, into: &vehicles); write(v, folder: .vehicles, id: v.id) }
+        merge(b.fuel, into: fuelEntries, modified: \.modifiedAt) { e in upsert(e, into: &fuelEntries); write(e, folder: .fuel, id: e.id) }
+        merge(b.services, into: services, modified: \.modifiedAt) { r in upsert(r, into: &services); write(r, folder: .service, id: r.id) }
+        merge(b.reminders, into: reminders, modified: \.modifiedAt) { r in upsert(r, into: &reminders); write(r, folder: .reminders, id: r.id) }
+        merge(b.events, into: events, modified: \.modifiedAt) { e in upsert(e, into: &events); write(e, folder: .events, id: e.id) }
+        merge(b.drivers, into: drivers, modified: \.modifiedAt) { d in upsert(d, into: &drivers); write(d, folder: .drivers, id: d.id) }
+        merge(b.expenses, into: expenses, modified: \.modifiedAt) { e in upsert(e, into: &expenses); write(e, folder: .expenses, id: e.id) }
+        sortAll()
+        // Photos are never edited in place (a new picture gets a new ID), so add any that are missing.
+        let fm = FileManager.default
+        for (key, jpeg) in b.photos {
+            guard let id = UUID(uuidString: key), let url = photoFile(id), !fm.fileExists(atPath: url.path) else { continue }
+            writeData(jpeg, to: url)
+            s.photos += 1
+        }
+        photoRevision += 1
+        return s
     }
 
     // MARK: Import
@@ -389,6 +532,7 @@ public final class LogStore {
         var reminders: [ServiceReminder] = []
         var events: [VehicleEvent] = []
         var drivers: [Driver] = []
+        var expenses: [Expense] = []
         var errors: [String] = []
     }
 
@@ -403,6 +547,7 @@ public final class LogStore {
         reminders = snapshot.reminders
         events = snapshot.events
         drivers = snapshot.drivers
+        expenses = snapshot.expenses
         photoRevision += 1
         changeCount += 1
         sortAll()
@@ -483,6 +628,10 @@ public final class LogStore {
                 e.vehicleID = mergedInto[e.vehicleID]!
                 save(e)
             }
+            for var e in expenses where mergedInto[e.vehicleID] != nil {
+                e.vehicleID = mergedInto[e.vehicleID]!
+                save(e)
+            }
             for var r in reminders where mergedInto[r.vehicleID] != nil {
                 r.vehicleID = mergedInto[r.vehicleID]!
                 save(r)
@@ -550,6 +699,7 @@ public final class LogStore {
         s.reminders = read(.reminders, as: ServiceReminder.self)
         s.events = read(.events, as: VehicleEvent.self)
         s.drivers = read(.drivers, as: Driver.self)
+        s.expenses = read(.expenses, as: Expense.self)
         return s
     }
 
@@ -668,6 +818,7 @@ public final class LogStore {
         fuelEntries.sort { ($0.date, $0.odometer) > ($1.date, $1.odometer) }
         services.sort { $0.date > $1.date }
         events.sort { $0.date > $1.date }
+        expenses.sort { $0.date > $1.date }
         drivers.sort { ($0.displayName.localizedLowercase, $0.id.uuidString) < ($1.displayName.localizedLowercase, $1.id.uuidString) }
     }
 

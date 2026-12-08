@@ -527,3 +527,159 @@ func realExportRoundTrips() async throws {
     let driver = try d.decode(Driver.self, from: Data(json.utf8))
     #expect(driver.name == "Sam" && driver.notes.isEmpty && driver.licensePhotos == nil)
 }
+
+private func tinyJPEG() throws -> Data {
+    let ctx = CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    ctx.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+    let png = try #require(pngData(ctx.makeImage()!))
+    return try #require(PhotoProcessing.jpeg(from: png))
+}
+
+@MainActor @Test func backupRestoresEverythingWithoutDuplicates() async throws {
+    let a = FileManager.default.temporaryDirectory.appending(path: "FuelLogBackupA-\(UUID())")
+    let b = FileManager.default.temporaryDirectory.appending(path: "FuelLogBackupB-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: a); try? FileManager.default.removeItem(at: b) }
+    let jpeg = try tinyJPEG()
+
+    let store = LogStore()
+    await store.open(root: a)
+    let car = Vehicle(name: "Tacoma", year: 2022)
+    store.save(car)
+    store.setPhoto(jpeg, for: car.id)
+    store.setCardPhoto(jpeg, vehicleID: car.id, card: .insurance, side: .front)
+    let driver = Driver(name: "Jordan")
+    store.save(driver)
+    store.setLicensePhoto(jpeg, driverID: driver.id, side: .front)
+    store.save(FuelEntry(vehicleID: car.id, odometer: 1000, gallons: 10, totalCost: 35, driverID: driver.id))
+    store.save(ServiceRecord(vehicleID: car.id, items: ["Engine Oil"], photoIDs: store.savePhotos([jpeg])))
+    store.save(VehicleEvent(vehicleID: car.id, kind: .accident, photoIDs: store.savePhotos([jpeg, jpeg]), driverID: driver.id))
+    store.save(Expense(vehicleID: car.id, category: .insurance, amount: 120, repeats: .monthly))
+    store.save(ServiceReminder(vehicleID: car.id, item: "Engine Oil", intervalMiles: 5000))
+    await store.flush()
+    #expect(store.allPhotoIDs.count == 6)
+
+    let (data, missing) = await store.makeBackup()
+    #expect(missing == 0)
+    let parsed = try LogStore.readBackup(data)
+    #expect(parsed.recordCount == 7 && parsed.photos.count == 6)
+
+    // Into an empty log: everything comes back, photos too.
+    let fresh = LogStore()
+    await fresh.open(root: b)
+    let s = try fresh.restore(data)
+    #expect(s.added == 7 && s.photos == 6)
+    await fresh.flush()
+    let reopened = LogStore()
+    await reopened.open(root: b)
+    #expect(reopened.fuelEntries.first?.driverID == driver.id)
+    #expect(reopened.events.first?.photoIDs?.count == 2)
+    #expect(reopened.expenses.first?.repeats == .monthly)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: b.appending(path: "Photos").path).count == 6)
+
+    // Again: nothing changes. A newer local edit wins over the backup's copy.
+    var renamed = reopened.vehicle(car.id)!
+    renamed.name = "Tacoma TRD"
+    reopened.save(renamed)
+    let again = try reopened.restore(data)
+    #expect(again.added == 0 && again.photos == 0)
+    #expect(reopened.vehicle(car.id)?.name == "Tacoma TRD")
+    #expect(reopened.vehicles.count == 1 && reopened.fuelEntries.count == 1)
+
+    // Deleted by mistake: restore brings it back.
+    reopened.delete(reopened.expenses[0])
+    #expect(try reopened.restore(data).added == 1)
+    #expect(throws: LogStore.RestoreError.self) { try LogStore.readBackup(Data("{}".utf8)) }
+}
+
+@MainActor @Test func deletingRecordsRemovesTheirPhotos() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogAttach-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir)
+    let car = Vehicle(name: "Civic")
+    store.save(car)
+    let jpeg = try tinyJPEG()
+    store.save(ServiceRecord(vehicleID: car.id, items: ["Tires"], photoIDs: store.savePhotos([jpeg])))
+    store.save(VehicleEvent(vehicleID: car.id, kind: .accident, photoIDs: store.savePhotos([jpeg])))
+    store.save(Expense(vehicleID: car.id, category: .parking, amount: 20))
+    await store.flush()
+    let photos = dir.appending(path: "Photos")
+    #expect(try FileManager.default.contentsOfDirectory(atPath: photos.path).count == 2)
+    store.delete(store.vehicle(car.id)!)
+    await store.flush()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: photos.path).isEmpty)
+    #expect(store.expenses.isEmpty)
+}
+
+@MainActor @Test func automaticBackupOncePerDayKeepsTheNewest() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogAuto-\(UUID())")
+    let folder = dir.appending(path: "Backups")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = LogStore()
+    await store.open(root: dir.appending(path: "log"))
+    #expect(await AutoBackup.runIfDue(store, folder: folder) == nil)   // nothing to back up yet
+    store.save(Vehicle(name: "Civic"))
+    let day: TimeInterval = 86_400
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    for i in 0..<9 {
+        #expect(await AutoBackup.runIfDue(store, folder: folder, keep: 7, now: start + Double(i) * day) != nil)
+    }
+    #expect(await AutoBackup.runIfDue(store, folder: folder, keep: 7, now: start + 8 * day) == nil)  // already done today
+    #expect(AutoBackup.list(in: folder).count == 7)
+}
+
+@Test func repeatingExpensesAndOwnershipCost() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    let jan15 = cal.date(from: DateComponents(year: 2026, month: 1, day: 15))!
+    let jun20 = cal.date(from: DateComponents(year: 2026, month: 6, day: 20))!
+    let car = UUID()
+    let premium = Expense(vehicleID: car, date: jan15, category: .insurance, amount: 100, repeats: .monthly)
+    #expect(premium.occurrences(until: jun20, calendar: cal).count == 6)   // Jan…Jun
+    var ended = premium
+    ended.endDate = cal.date(from: DateComponents(year: 2026, month: 3, day: 31))
+    #expect(ended.total(until: jun20) == 300)
+    let reg = Expense(vehicleID: car, date: jan15, category: .registration, amount: 80, repeats: .yearly)
+    #expect(reg.occurrences(until: jun20).count == 1)
+    #expect(Expense(vehicleID: car, date: jun20, amount: 5).occurrences(until: jan15).isEmpty)
+
+    let fuel = [FuelEntry(vehicleID: car, date: jan15, odometer: 10_000, gallons: 10, totalCost: 40),
+                FuelEntry(vehicleID: car, date: jun20, odometer: 14_000, gallons: 10, totalCost: 40)]
+    let service = [ServiceRecord(vehicleID: car, date: jun20, odometer: 14_000, cost: 120)]
+    let events = [VehicleEvent(vehicleID: car, date: jan15, kind: .purchased, amount: 30_000),
+                  VehicleEvent(vehicleID: car, date: jun20, kind: .sold, amount: 27_000)]
+    let cost = OwnershipCost(fuel: fuel, services: service, expenses: [premium, reg], events: events, now: .now)
+    #expect(cost.slices.map(\.title) == ["Insurance", "Maintenance", "Fuel", "Registration & Taxes"])
+    #expect(cost.spent == 600 + 120 + 80 + 80)
+    #expect(cost.depreciation == 3_000)
+    #expect(cost.total == 3_880)
+    #expect(cost.miles == 4_000)
+    #expect(abs((cost.perMile ?? 0) - 0.97) < 0.001)
+    #expect(cost.until == jun20)   // stops counting once sold
+}
+
+@Test func nhtsaVINAndRecallParsing() throws {
+    let decode = #"{"Count":1,"Results":[{"Make":"FORD","Model":"F-150","ModelYear":"2023","Trim":"XLT","Series":"","DisplacementL":"3.500000","EngineCylinders":"6","EngineConfiguration":"V-Shaped","DriveType":"4WD/4-Wheel Drive/4x4","FuelTypePrimary":"Gasoline","ElectrificationLevel":"","BodyClass":"Pickup"}]}"#
+    let d = try NHTSA.parseDecode(Data(decode.utf8))
+    #expect(d == NHTSA.Decoded(year: 2023, make: "Ford", model: "F-150", trim: "XLT", engine: "3.5L V6", drivetrain: "4WD", body: "Pickup"))
+    #expect(d.summary == "2023 Ford F-150 XLT · 3.5L V6 · 4WD")
+
+    let bmw = #"{"Results":[{"Make":"BMW","Model":"X3","ModelYear":"2011","Trim":"xDrive35i","DisplacementL":"3.0","EngineCylinders":"6","EngineConfiguration":"","DriveType":"AWD/All-Wheel Drive","FuelTypePrimary":"Gasoline"}]}"#
+    let b = try NHTSA.parseDecode(Data(bmw.utf8))
+    #expect(b.name == "BMW X3" && b.engine == "3.0L 6-cyl" && b.drivetrain == "AWD")
+
+    let rav4 = #"{"Results":[{"Make":"TOYOTA","Model":"RAV4","ModelYear":"2025","DisplacementL":"2.5","EngineCylinders":"4","EngineConfiguration":"In-Line","FuelTypePrimary":"Gasoline","ElectrificationLevel":"Strong HEV (Hybrid Electric Vehicle)"}]}"#
+    #expect(try NHTSA.parseDecode(Data(rav4.utf8)).engine == "2.5L I4 Gasoline Hybrid")
+    #expect(throws: NHTSA.LookupError.self) { try NHTSA.parseDecode(Data(#"{"Results":[{"Make":"","Model":""}]}"#.utf8)) }
+
+    let recalls = #"{"Count":2,"results":[{"NHTSACampaignNumber":"23V070000","parkIt":"False","ReportReceivedDate":"10/02/2023","Component":"POWER TRAIN:AUTOMATIC TRANSMISSION","Summary":"S","Consequence":"C","Remedy":"R"},{"NHTSACampaignNumber":"24V001000","parkIt":true,"ReportReceivedDate":"05/01/2024","Component":"AIR BAGS","Summary":"S2","Consequence":"C2","Remedy":"R2"}]}"#
+    let r = try NHTSA.parseRecalls(Data(recalls.utf8))
+    #expect(r.map(\.campaign) == ["24V001000", "23V070000"])
+    #expect(r[0].parkIt && !r[1].parkIt)
+    #expect(r[1].componentTitle == "Power Train: Automatic Transmission")
+    let feb10 = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: r[1].date!)
+    #expect(feb10.month == 2 && feb10.day == 10)
+    #expect(NHTSA.isPlausibleVIN("1FTFW1E50PFA12345") && !NHTSA.isPlausibleVIN("1FTFW1E50PFA1234O"))
+}

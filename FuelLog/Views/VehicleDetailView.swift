@@ -10,6 +10,8 @@ struct VehicleDetailView: View {
     @State private var editingService: ServiceRecord?
     @State private var editingReminder: ServiceReminder?
     @State private var editingEvent: VehicleEvent?
+    @State private var editingExpense: Expense?
+    @State private var checkingRecalls = false
     @State private var selecting = false
     @State private var pickedFuel: Set<UUID> = []
     @State private var pickedService: Set<UUID> = []
@@ -67,6 +69,10 @@ struct VehicleDetailView: View {
 
 
                 if !selecting {
+                    CostCard(vehicle: vehicle, tint: tint,
+                             onAdd: { editingExpense = Expense(vehicleID: vehicle.id) },
+                             onSelect: { editingExpense = $0 })
+
                     TimelineCard(vehicle: vehicle, tint: tint,
                                  onAdd: { editingEvent = VehicleEvent(vehicleID: vehicle.id, kind: .other) },
                                  onSelect: { editingEvent = $0 })
@@ -148,6 +154,10 @@ struct VehicleDetailView: View {
                     Button("Add Event…", systemImage: "calendar.badge.plus") {
                         editingEvent = VehicleEvent(vehicleID: vehicle.id, kind: .other)
                     }
+                    Button("Check for Recalls…", systemImage: "exclamationmark.triangle") { checkingRecalls = true }
+                    Button("Add Expense…", systemImage: "dollarsign.circle") {
+                        editingExpense = Expense(vehicleID: vehicle.id)
+                    }
                     Button("Select Records…", systemImage: "checkmark.circle") { selecting = true }
                         .disabled(entries.isEmpty && services.isEmpty)
                 } label: {
@@ -174,6 +184,10 @@ struct VehicleDetailView: View {
         }
         .sheet(item: $editingEvent) { event in
             EventForm(event: event, isNew: !store.events.contains { $0.id == event.id })
+        }
+        .sheet(isPresented: $checkingRecalls) { RecallsView(vehicle: vehicle) }
+        .sheet(item: $editingExpense) { expense in
+            ExpenseForm(expense: expense, isNew: !store.expenses.contains { $0.id == expense.id })
         }
         .sheet(item: $editingService) { record in
             ServiceForm(record: record, isNew: !services.contains { $0.id == record.id })
@@ -623,6 +637,7 @@ struct FillUpList: View {
 }
 
 struct FillUpRow: View {
+    @Environment(LogStore.self) private var store
     let entry: FuelEntry
     let tank: TankResult?
     var average: Double?
@@ -646,6 +661,7 @@ struct FillUpRow: View {
                     Text(entry.station.isEmpty ? "\(Fmt.miles(entry.odometer)) mi" : entry.station)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
+                    if let driver = store.driver(entry.driverID) { DriverAvatar(driver: driver, size: 18) }
                     if entry.fill == .partial { Pill("Partial") }
                     if entry.missedPrevious { Pill("Missed prev", tint: .orange) }
                 }
@@ -836,12 +852,17 @@ struct ServiceRow: View {
                 Text(record.items.isEmpty ? (record.notes.isEmpty ? "Service" : record.notes) : record.items.joined(separator: ", "))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2)
-                Text([record.date.formatted(.dateTime.month(.abbreviated).day().year()),
-                      record.odometer.map { Fmt.miles($0) + " mi" } ?? "",
-                      record.location].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text([record.date.formatted(.dateTime.month(.abbreviated).day().year()),
+                          record.odometer.map { Fmt.miles($0) + " mi" } ?? "",
+                          record.location].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .lineLimit(1)
+                    if let n = record.photoIDs?.count, n > 0 {
+                        Label("\(n)", systemImage: "paperclip").labelStyle(.titleAndIcon)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
             Text(record.cost.map { $0 > 0 ? Fmt.money($0) : "Free" } ?? "—")
@@ -1004,6 +1025,9 @@ struct DetailsCard: View {
             if let oil = [info.oilType, info.oilCapacity].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
                 DetailRow(label: "Oil", value: oil)
             }
+            if let trim = info.trim { DetailRow(label: "Trim", value: trim) }
+            if let engine = info.engine { DetailRow(label: "Engine", value: engine) }
+            if let drive = info.drivetrain { DetailRow(label: "Drive", value: drive) }
             if let fuel = info.fuelGrade { DetailRow(label: "Fuel", value: fuel) }
             if let wipers = info.wiperSizes { DetailRow(label: "Wipers", value: wipers) }
             if let paint = info.paintColor { DetailRow(label: "Paint", value: paint) }

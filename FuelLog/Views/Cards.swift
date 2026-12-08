@@ -24,6 +24,7 @@ struct CardPhotoPair: View {
     @State private var scanning = false
     @State private var photoItem: PhotosPickerItem?
     @State private var viewing: CardPhotos.Side?
+    @State private var lock = PrivacyLock.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -86,9 +87,17 @@ struct CardPhotoPair: View {
     private func slot(_ side: CardPhotos.Side) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         if let id = photos?[side] {
-            Button { viewing = side } label: {
+            Button { view(side) } label: {
                 Color.primary.opacity(0.06)
-                    .overlay { VehiclePhoto(photoID: id, maxPixel: 600) }
+                    .overlay {
+                        VehiclePhoto(photoID: id, maxPixel: 600)
+                            .blur(radius: lock.isOpen ? 0 : 14)
+                            .overlay {
+                                if !lock.isOpen {
+                                    Image(systemName: "lock.fill").font(.title3).foregroundStyle(.white).shadow(radius: 3)
+                                }
+                            }
+                    }
                     .aspectRatio(1.586, contentMode: .fit)
                     .clipShape(shape)
                     .overlay(alignment: .bottomLeading) {
@@ -104,7 +113,7 @@ struct CardPhotoPair: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity)
             .contextMenu {
-                Button("View", systemImage: "eye") { viewing = side }
+                Button("View", systemImage: "eye") { view(side) }
                 sourceButtons(side, replacing: true)
                 Divider()
                 Button("Remove", systemImage: "trash", role: .destructive) { onSet(nil, side) }
@@ -139,6 +148,10 @@ struct CardPhotoPair: View {
             .menuIndicator(.hidden)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    private func view(_ side: CardPhotos.Side) {
+        Task { if await lock.unlockIfNeeded() { viewing = side } }
     }
 
     @ViewBuilder
@@ -222,6 +235,7 @@ struct CardViewer: View {
 /// The system document camera: finds the card's edges, straightens it and crops it.
 /// Scanning two pages fills the front and then the back.
 struct DocumentCamera: UIViewControllerRepresentable {
+    var maxPages = 2
     let onScan: ([Data]) -> Void
 
     static var isSupported: Bool { VNDocumentCameraViewController.isSupported }
@@ -234,14 +248,18 @@ struct DocumentCamera: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: VNDocumentCameraViewController, context: Context) {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(onScan: onScan) }
+    func makeCoordinator() -> Coordinator { Coordinator(maxPages: maxPages, onScan: onScan) }
 
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+        let maxPages: Int
         let onScan: ([Data]) -> Void
-        init(onScan: @escaping ([Data]) -> Void) { self.onScan = onScan }
+        init(maxPages: Int, onScan: @escaping ([Data]) -> Void) {
+            self.maxPages = maxPages
+            self.onScan = onScan
+        }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            let pages = (0..<min(scan.pageCount, 2)).compactMap { scan.imageOfPage(at: $0).jpegData(compressionQuality: 0.9) }
+            let pages = (0..<min(scan.pageCount, maxPages)).compactMap { scan.imageOfPage(at: $0).jpegData(compressionQuality: 0.9) }
             onScan(pages)
         }
 
@@ -251,3 +269,28 @@ struct DocumentCamera: UIViewControllerRepresentable {
     }
 }
 #endif
+
+/// A card a Siri shortcut asked for: behind the lock if it's on, and a hint if there's no picture yet.
+struct CardRequestView: View {
+    let request: CardRequest
+    @State private var lock = PrivacyLock.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if let first = request.photos.all.first, lock.isOpen {
+            CardViewer(title: request.title, photos: request.photos, start: request.photos.front == first ? .front : .back)
+        } else {
+            NavigationStack {
+                Group {
+                    if request.photos.isEmpty {
+                        ContentUnavailableView("No Picture Yet", systemImage: "photo.badge.plus", description: Text(request.emptyHint))
+                    } else {
+                        LockedView(title: "Locked").task { await lock.authenticate() }
+                    }
+                }
+                .navigationTitle(request.title)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            }
+        }
+    }
+}

@@ -81,6 +81,9 @@ struct FillUpForm: View {
                     NumberField("Total", symbol: "creditcard", value: $entry.totalCost, format: .number,
                                 prompt: Text(draft.cost.map { Fmt.money($0) } ?? "$0.00"))
                         .decimalKeyboard()
+                    if !store.drivers.isEmpty {
+                        DriverPicker(driverID: $entry.driverID)
+                    }
                 }
 
                 Section {
@@ -143,6 +146,12 @@ struct FillUpForm: View {
         }
         .tint(tint)
         .sheetFrame()
+        .onAppear {
+            // Whoever filled up this car last is probably filling it up again.
+            if isNew, entry.driverID == nil {
+                entry.driverID = store.fuelEntries(for: entry.vehicleID).first { $0.driverID != nil }?.driverID
+            }
+        }
     }
 }
 
@@ -156,6 +165,8 @@ struct VehicleForm: View {
     /// A newly picked photo (JPEG), saved along with the vehicle.
     @State private var newPhoto: Data?
     @State private var removePhoto = false
+    @State private var lookingUp = false
+    @State private var lookup: Result<NHTSA.Decoded, Error>?
     let isNew: Bool
     var onSave: (Vehicle) -> Void = { _ in }
 
@@ -218,10 +229,34 @@ struct VehicleForm: View {
                     } label: {
                         Label("VIN", systemImage: "barcode")
                     }
+                    if NHTSA.isPlausibleVIN(cleanVIN) {
+                        Button {
+                            Task { await lookUpVIN() }
+                        } label: {
+                            Label(lookingUp ? "Looking Up…" : "Look Up This VIN", systemImage: "magnifyingglass")
+                        }
+                        .disabled(lookingUp)
+                    }
+                    switch lookup {
+                    case .success(let d):
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(d.summary).font(.subheadline.weight(.semibold))
+                            Button("Use These Details") { use(d) }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                        }
+                        .padding(.vertical, 4)
+                    case .failure(let e):
+                        Text(e.localizedDescription).font(.footnote).foregroundStyle(.orange)
+                    case nil:
+                        EmptyView()
+                    }
                 } header: {
                     Text("Identification")
                 } footer: {
-                    if !cleanVIN.isEmpty && cleanVIN.count != 17 {
+                    if NHTSA.isPlausibleVIN(cleanVIN), lookup == nil {
+                        Text("Look Up fills in the year, make, model, trim and engine from NHTSA's free vehicle database. Only the VIN is sent.")
+                    } else if !cleanVIN.isEmpty && cleanVIN.count != 17 {
                         Text("VINs are 17 characters. This one has \(cleanVIN.count).")
                             .foregroundStyle(.orange)
                     } else {
@@ -260,6 +295,9 @@ struct VehicleForm: View {
                     TextRow("Fuel", symbol: "fuelpump", text: $info.fuelGrade, prompt: "e.g. Premium 91+")
                     TextRow("Wiper blades", symbol: "windshield.front.and.wiper", text: $info.wiperSizes, prompt: "e.g. 26\" / 18\"")
                     TextRow("Paint color", symbol: "paintpalette", text: $info.paintColor, prompt: "e.g. Daytona Gray")
+                    TextRow("Trim", symbol: "tag", text: $info.trim, prompt: "e.g. XLT")
+                    TextRow("Engine", symbol: "engine.combustion", text: $info.engine, prompt: "e.g. 3.5L V6")
+                    TextRow("Drivetrain", symbol: "car.rear.road.lane", text: $info.drivetrain, prompt: "e.g. 4WD")
                 } header: {
                     Text("Specs")
                 } footer: {
@@ -299,6 +337,25 @@ struct VehicleForm: View {
         }
         .tint(Theme.color(for: vehicle))
         .sheetFrame()
+    }
+
+    private func lookUpVIN() async {
+        lookingUp = true
+        defer { lookingUp = false }
+        do { lookup = .success(try await NHTSA.decodeVIN(cleanVIN)) } catch { lookup = .failure(error) }
+    }
+
+    private func use(_ d: NHTSA.Decoded) {
+        withAnimation {
+            vehicle.name = d.name
+            if let y = d.year { vehicle.year = y }
+            info.make = d.make
+            info.model = d.model
+            info.trim = d.trim ?? info.trim
+            info.engine = d.engine ?? info.engine
+            info.drivetrain = d.drivetrain ?? info.drivetrain
+            lookup = nil
+        }
     }
 
     private func save() {
@@ -553,10 +610,12 @@ struct ServiceForm: View {
     @State private var record: ServiceRecord
     @State private var otherItem = ""
     @State private var confirmingDelete = false
+    @State private var photos: AttachmentDraft
     let isNew: Bool
 
     init(record: ServiceRecord, isNew: Bool) {
         _record = State(initialValue: record)
+        _photos = State(initialValue: AttachmentDraft(record.photoIDs))
         self.isNew = isNew
     }
 
@@ -633,6 +692,12 @@ struct ServiceForm: View {
                         .lineLimit(3...)
                 }
 
+                Section {
+                    AttachmentEditor(draft: $photos, addTitle: "Add Receipt or Photo")
+                } header: {
+                    Text("Receipts & Photos")
+                }
+
                 if !isNew {
                     Section {
                         Button("Delete Service Record", role: .destructive) { confirmingDelete = true }
@@ -651,6 +716,7 @@ struct ServiceForm: View {
                     Button("Save") {
                         addOther()
                         record.location = record.location.trimmingCharacters(in: .whitespaces)
+                        record.photoIDs = photos.commit(to: store)
                         store.save(record)
                         dismiss()
                     }

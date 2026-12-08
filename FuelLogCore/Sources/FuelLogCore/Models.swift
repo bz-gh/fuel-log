@@ -78,6 +78,12 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
     /// e.g. 26" / 18"
     public var wiperSizes: String?
     public var paintColor: String?
+    /// From a VIN lookup, e.g. "Ford", "F-150", "XLT", "3.5L V6", "4WD".
+    public var make: String?
+    public var model: String?
+    public var trim: String?
+    public var engine: String?
+    public var drivetrain: String?
 
     public var purchaseDate: Date?
     public var purchasePrice: Double?
@@ -145,6 +151,7 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
     public var hasSpecs: Bool {
         tireSize != nil || tirePressureFront != nil || tirePressureRear != nil || oilType != nil
             || oilCapacity != nil || fuelGrade != nil || wiperSizes != nil || paintColor != nil
+            || trim != nil || engine != nil || drivetrain != nil
     }
     public var hasPurchase: Bool { purchaseDate != nil || purchasePrice != nil }
     public var isEmpty: Bool { !hasRegistration && !hasInsurance && !hasSpecs && !hasPurchase && !hasCards }
@@ -167,6 +174,11 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
         i.fuelGrade = c(fuelGrade)
         i.wiperSizes = c(wiperSizes)
         i.paintColor = c(paintColor)
+        i.make = c(make)
+        i.model = c(model)
+        i.trim = c(trim)
+        i.engine = c(engine)
+        i.drivetrain = c(drivetrain)
         return i
     }
 }
@@ -330,10 +342,15 @@ public struct VehicleEvent: Codable, Identifiable, Hashable, Sendable {
     public var odometer: Double?
     public var amount: Double?
     public var notes: String
+    /// Pictures in `Photos/`: the damage, the paperwork…
+    public var photoIDs: [UUID]?
+    /// Who was driving, for an accident or a road trip.
+    public var driverID: UUID?
     public var modifiedAt: Date
 
     public init(id: UUID = UUID(), vehicleID: UUID, date: Date = .now, kind: Kind = .other, title: String = "",
-                odometer: Double? = nil, amount: Double? = nil, notes: String = "", modifiedAt: Date = .now) {
+                odometer: Double? = nil, amount: Double? = nil, notes: String = "", photoIDs: [UUID]? = nil,
+                driverID: UUID? = nil, modifiedAt: Date = .now) {
         self.id = id
         self.vehicleID = vehicleID
         self.date = date
@@ -342,6 +359,8 @@ public struct VehicleEvent: Codable, Identifiable, Hashable, Sendable {
         self.odometer = odometer
         self.amount = amount
         self.notes = notes
+        self.photoIDs = photoIDs
+        self.driverID = driverID
         self.modifiedAt = modifiedAt
     }
 
@@ -361,6 +380,8 @@ public struct VehicleEvent: Codable, Identifiable, Hashable, Sendable {
         odometer = try? c.decodeIfPresent(Double.self, forKey: .odometer)
         amount = try? c.decodeIfPresent(Double.self, forKey: .amount)
         notes = (try? c.decode(String.self, forKey: .notes)) ?? ""
+        photoIDs = try? c.decodeIfPresent([UUID].self, forKey: .photoIDs)
+        driverID = try? c.decodeIfPresent(UUID.self, forKey: .driverID)
         modifiedAt = (try? c.decode(Date.self, forKey: .modifiedAt)) ?? date
     }
 }
@@ -387,13 +408,16 @@ public struct FuelEntry: Codable, Identifiable, Hashable, Sendable {
     public var paymentType: String
     public var notes: String
     public var importKey: String?
+    /// Who filled up (and was driving this tank).
+    public var driverID: UUID?
     public var modifiedAt: Date
 
     public init(id: UUID = UUID(), vehicleID: UUID, date: Date = .now, odometer: Double = 0,
                 gallons: Double = 0, pricePerGallon: Double? = nil, totalCost: Double? = nil,
                 fill: Fill = .full, missedPrevious: Bool = false, dashboardMPG: Double? = nil,
                 octane: Int? = nil, station: String = "", paymentType: String = "",
-                notes: String = "", importKey: String? = nil, modifiedAt: Date = .now) {
+                notes: String = "", importKey: String? = nil, driverID: UUID? = nil, modifiedAt: Date = .now) {
+        self.driverID = driverID
         self.id = id
         self.vehicleID = vehicleID
         self.date = date
@@ -428,11 +452,14 @@ public struct ServiceRecord: Codable, Identifiable, Hashable, Sendable {
     public var location: String
     public var notes: String
     public var importKey: String?
+    /// Receipts and invoices, in `Photos/`.
+    public var photoIDs: [UUID]?
     public var modifiedAt: Date
 
     public init(id: UUID = UUID(), vehicleID: UUID, date: Date = .now, odometer: Double? = nil,
                 cost: Double? = nil, items: [String] = [], location: String = "", notes: String = "",
-                importKey: String? = nil, modifiedAt: Date = .now) {
+                importKey: String? = nil, photoIDs: [UUID]? = nil, modifiedAt: Date = .now) {
+        self.photoIDs = photoIDs
         self.id = id
         self.vehicleID = vehicleID
         self.date = date
@@ -475,5 +502,210 @@ public struct LastService: Hashable, Sendable {
             let a = rank[$0.item] ?? .max, b = rank[$1.item] ?? .max
             return a != b ? a < b : $0.date > $1.date
         }
+    }
+}
+
+/// Money spent on a car that isn't fuel or maintenance: insurance, registration, parking, tolls…
+/// Can repeat monthly or yearly, so a premium is entered once.
+public struct Expense: Codable, Identifiable, Hashable, Sendable {
+    public enum Category: String, Codable, CaseIterable, Sendable {
+        case insurance, registration, payment, parking, tolls, carWash, tickets, accessories, other
+
+        public var title: String {
+            switch self {
+            case .insurance: "Insurance"
+            case .registration: "Registration & Taxes"
+            case .payment: "Loan / Lease"
+            case .parking: "Parking"
+            case .tolls: "Tolls"
+            case .carWash: "Car Wash"
+            case .tickets: "Tickets"
+            case .accessories: "Accessories"
+            case .other: "Other"
+            }
+        }
+    }
+
+    public enum Repeat: String, Codable, CaseIterable, Sendable {
+        case never, monthly, yearly
+
+        public var title: String {
+            switch self {
+            case .never: "Once"
+            case .monthly: "Monthly"
+            case .yearly: "Yearly"
+            }
+        }
+    }
+
+    public var id: UUID
+    public var vehicleID: UUID
+    public var date: Date
+    public var category: Category
+    public var amount: Double
+    public var repeats: Repeat
+    /// The last day a repeating expense applies (e.g. you switched insurers). Nil: still going.
+    public var endDate: Date?
+    public var notes: String
+    public var modifiedAt: Date
+
+    public init(id: UUID = UUID(), vehicleID: UUID, date: Date = .now, category: Category = .other, amount: Double = 0,
+                repeats: Repeat = .never, endDate: Date? = nil, notes: String = "", modifiedAt: Date = .now) {
+        self.id = id
+        self.vehicleID = vehicleID
+        self.date = date
+        self.category = category
+        self.amount = amount
+        self.repeats = repeats
+        self.endDate = endDate
+        self.notes = notes
+        self.modifiedAt = modifiedAt
+    }
+
+    public var displayTitle: String {
+        let t = notes.split(separator: "\n").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return t.isEmpty || t.count > 40 ? category.title : t
+    }
+
+    /// Every date the expense was charged, from its start up to `until` (and its end date, if any).
+    public func occurrences(until: Date, calendar: Calendar = .current) -> [Date] {
+        let last = min(until, endDate ?? .distantFuture)
+        guard date <= last else { return [] }
+        guard repeats != .never else { return [date] }
+        var out: [Date] = []
+        var step = 0
+        while true {
+            let comps = repeats == .monthly ? DateComponents(month: step) : DateComponents(year: step)
+            guard let d = calendar.date(byAdding: comps, to: date), d <= last else { break }
+            out.append(d)
+            step += 1
+            if step > 1200 { break }
+        }
+        return out
+    }
+
+    /// Total charged up to `until`.
+    public func total(until: Date) -> Double { Double(occurrences(until: until).count) * amount }
+
+    // A newer app version may add categories; read those as Other.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        vehicleID = try c.decode(UUID.self, forKey: .vehicleID)
+        date = try c.decode(Date.self, forKey: .date)
+        category = Category(rawValue: (try? c.decode(String.self, forKey: .category)) ?? "") ?? .other
+        amount = (try? c.decode(Double.self, forKey: .amount)) ?? 0
+        repeats = Repeat(rawValue: (try? c.decode(String.self, forKey: .repeats)) ?? "") ?? .never
+        endDate = try? c.decodeIfPresent(Date.self, forKey: .endDate)
+        notes = (try? c.decode(String.self, forKey: .notes)) ?? ""
+        modifiedAt = (try? c.decode(Date.self, forKey: .modifiedAt)) ?? date
+    }
+}
+
+/// What a car has cost: fuel, maintenance, other expenses and lost value, per month and per mile.
+public struct OwnershipCost: Sendable {
+    public struct Slice: Identifiable, Sendable {
+        public let title: String
+        public let amount: Double
+        public var id: String { title }
+
+        public init(title: String, amount: Double) {
+            self.title = title
+            self.amount = amount
+        }
+    }
+
+    /// Largest first; only categories with money in them.
+    public let slices: [Slice]
+    /// Purchase price minus sale price (or nil if either is unknown).
+    public let depreciation: Double?
+    public let since: Date?
+    public let until: Date
+    public let miles: Double?
+
+    public var spent: Double { slices.reduce(0) { $0 + $1.amount } }
+    public var total: Double { spent + max(depreciation ?? 0, 0) }
+
+    public var months: Double? {
+        guard let since else { return nil }
+        let days = until.timeIntervalSince(since) / 86_400
+        return days >= 28 ? days / 30.44 : nil
+    }
+    public var perMonth: Double? { months.map { total / $0 } }
+    public var perMile: Double? { miles.flatMap { $0 >= 100 ? total / $0 : nil } }
+
+    public init(fuel: [FuelEntry], services: [ServiceRecord], expenses: [Expense], events: [VehicleEvent], now: Date = .now) {
+        let bought = events.first { $0.kind == .purchased }
+        let sold = events.first { $0.kind == .sold }
+        let end = sold?.date ?? now
+        var byTitle: [String: Double] = [:]
+        let fuelCost = fuel.compactMap(\.cost).reduce(0, +)
+        if fuelCost > 0 { byTitle["Fuel"] = fuelCost }
+        let serviceCost = services.compactMap(\.cost).reduce(0, +)
+        if serviceCost > 0 { byTitle["Maintenance"] = serviceCost }
+        for e in expenses {
+            let t = e.total(until: end)
+            if t > 0 { byTitle[e.category.title, default: 0] += t }
+        }
+        slices = byTitle.map { Slice(title: $0.key, amount: $0.value) }.sorted { $0.amount > $1.amount }
+        if let paid = bought?.amount, let got = sold?.amount { depreciation = paid - got } else { depreciation = nil }
+
+        let dates = fuel.map(\.date) + services.map(\.date) + expenses.map(\.date) + [bought?.date].compactMap { $0 }
+        since = bought?.date ?? dates.min()
+        until = end
+        let odometers = fuel.map(\.odometer).filter { $0 > 0 } + services.compactMap(\.odometer)
+            + [bought?.odometer, sold?.odometer].compactMap { $0 }
+        if let lo = odometers.min(), let hi = odometers.max(), hi > lo { miles = hi - lo } else { miles = nil }
+    }
+}
+
+/// Everything in the log, photos included, in one file.
+public struct Backup: Codable, Sendable {
+    public static let currentVersion = 1
+
+    public var version: Int
+    public var createdAt: Date
+    public var vehicles: [Vehicle]
+    public var fuel: [FuelEntry]
+    public var services: [ServiceRecord]
+    public var reminders: [ServiceReminder]
+    public var events: [VehicleEvent]
+    public var drivers: [Driver]
+    public var expenses: [Expense]
+    /// Photo ID (UUID string) → JPEG.
+    public var photos: [String: Data]
+
+    public init(version: Int = Backup.currentVersion, createdAt: Date = .now, vehicles: [Vehicle] = [], fuel: [FuelEntry] = [],
+                services: [ServiceRecord] = [], reminders: [ServiceReminder] = [], events: [VehicleEvent] = [],
+                drivers: [Driver] = [], expenses: [Expense] = [], photos: [String: Data] = [:]) {
+        self.version = version
+        self.createdAt = createdAt
+        self.vehicles = vehicles
+        self.fuel = fuel
+        self.services = services
+        self.reminders = reminders
+        self.events = events
+        self.drivers = drivers
+        self.expenses = expenses
+        self.photos = photos
+    }
+
+    // Lists a newer version adds are simply empty when reading an older backup.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        vehicles = try c.decodeIfPresent([Vehicle].self, forKey: .vehicles) ?? []
+        fuel = try c.decodeIfPresent([FuelEntry].self, forKey: .fuel) ?? []
+        services = try c.decodeIfPresent([ServiceRecord].self, forKey: .services) ?? []
+        reminders = try c.decodeIfPresent([ServiceReminder].self, forKey: .reminders) ?? []
+        events = try c.decodeIfPresent([VehicleEvent].self, forKey: .events) ?? []
+        drivers = try c.decodeIfPresent([Driver].self, forKey: .drivers) ?? []
+        expenses = try c.decodeIfPresent([Expense].self, forKey: .expenses) ?? []
+        photos = try c.decodeIfPresent([String: Data].self, forKey: .photos) ?? [:]
+    }
+
+    public var recordCount: Int {
+        vehicles.count + fuel.count + services.count + reminders.count + events.count + drivers.count + expenses.count
     }
 }

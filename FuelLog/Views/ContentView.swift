@@ -11,6 +11,7 @@ enum SidebarItem: Hashable {
 struct ContentView: View {
     @Environment(LogStore.self) private var store
     @Environment(AppCommands.self) private var commands
+    @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var isCompact: Bool { sizeClass == .compact }
@@ -26,6 +27,7 @@ struct ContentView: View {
     @State private var selecting = false
     @State private var picked: Set<UUID> = []
     @State private var confirmingDelete = false
+    @State private var requests = AppModel.requests
     /// On iPhone, cars opened from Home are pushed on top of it, so Back returns to Home.
     @State private var homePath: [UUID] = []
 
@@ -159,6 +161,14 @@ struct ContentView: View {
             VehicleForm(vehicle: v, isNew: true) { selection = .vehicle($0.id) }
         }
         .sheet(isPresented: $showingSettings) { SettingsView() }
+        #if os(iOS)
+        .fullScreenCover(item: $requests.card) { CardRequestView(request: $0) }
+        #else
+        .sheet(item: $requests.card) { CardRequestView(request: $0) }
+        #endif
+        .onChange(of: store.vehicles.map(\.name) + store.drivers.map(\.displayName)) { _, _ in
+            FuelLogShortcuts.updateAppShortcutParameters()
+        }
         .dataTransfer(importing: $importing, exporting: $exporting)
         .onChange(of: commands.request) { _, request in
             switch request?.kind {
@@ -172,6 +182,17 @@ struct ContentView: View {
             homePath = []
             // The vehicle list is still reachable with the back button, but never leave the detail empty.
             if new == nil && !isCompact { selection = .home }
+        }
+        .task(id: store.isLoaded) {
+            // The first launch each day saves a copy of the log as it was, before anything is changed.
+            if store.isLoaded, UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true {
+                await AutoBackup.runIfDue(store)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { PrivacyLock.shared.lock() }
+            guard phase == .active, store.isLoaded, UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true else { return }
+            Task { await AutoBackup.runIfDue(store) }
         }
         .task(id: store.changeCount) {
             // Debounced: imports and iCloud syncs change many records at once.

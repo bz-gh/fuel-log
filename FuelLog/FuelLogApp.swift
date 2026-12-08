@@ -3,7 +3,7 @@ import FuelLogCore
 
 @main
 struct FuelLogApp: App {
-    @State private var store = LogStore()
+    @State private var store = AppModel.store
     @State private var commands = AppCommands()
     @AppStorage("appearance") private var appearance = Appearance.system
 

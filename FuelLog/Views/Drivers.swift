@@ -5,8 +5,21 @@ import FuelLogCore
 struct DriversView: View {
     @Environment(LogStore.self) private var store
     @State private var editing: Driver?
+    @State private var lock = PrivacyLock.shared
 
     var body: some View {
+        if lock.isOpen {
+            list
+        } else {
+            LockedView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.background)
+                .navigationTitle("Drivers")
+                .task { await lock.authenticate() }
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)], spacing: 16) {
                 ForEach(store.drivers) { driver in
@@ -36,6 +49,22 @@ struct DriversView: View {
         }
         .sheet(item: $editing) { driver in
             DriverForm(driver: driver, isNew: store.driver(driver.id) == nil)
+        }
+    }
+}
+
+/// Choose who was driving.
+struct DriverPicker: View {
+    @Environment(LogStore.self) private var store
+    @Binding var driverID: UUID?
+    var title = "Driver"
+
+    var body: some View {
+        Picker(selection: $driverID) {
+            Text("—").tag(UUID?.none)
+            ForEach(store.drivers) { Text($0.displayName).tag(UUID?.some($0.id)) }
+        } label: {
+            Label(title, systemImage: "person.fill")
         }
     }
 }
@@ -121,6 +150,14 @@ struct DriverCard: View {
                     }
                 }
 
+                if let stats = stats {
+                    DetailGroup(title: "Last 12 Months", symbol: "fuelpump.fill") {
+                        DetailRow(label: "Fill-ups", value: "\(stats.count) · \(Fmt.money(stats.spent))")
+                        if stats.miles > 0 { DetailRow(label: "Driven", value: "\(Fmt.miles(stats.miles)) mi") }
+                        if let car = stats.lastCar { DetailRow(label: "Last", value: car) }
+                    }
+                }
+
                 CardPhotoPair(title: "License pictures", photos: driver.licensePhotos, tint: tint,
                               viewerTitle: "\(driver.displayName)'s License") { jpeg, side in
                     store.setLicensePhoto(jpeg, driverID: driver.id, side: side)
@@ -153,6 +190,31 @@ struct DriverCard: View {
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: onEdit)
         }
+    }
+
+    private struct Stats {
+        var count = 0
+        var spent = 0.0
+        var miles = 0.0
+        var lastCar: String?
+    }
+
+    /// Fill-ups this driver logged in the last year, the miles those tanks covered, and the car they last filled.
+    private var stats: Stats? {
+        let since = Calendar.current.date(byAdding: .year, value: -1, to: .now) ?? .distantPast
+        let mine = store.fuelEntries.filter { $0.driverID == driver.id && $0.date >= since }
+        guard !mine.isEmpty else { return nil }
+        var s = Stats()
+        s.count = mine.count
+        s.spent = mine.compactMap(\.cost).reduce(0, +)
+        for vehicleID in Set(mine.map(\.vehicleID)) {
+            let tanks = Economy.tanks(store.fuelEntries(for: vehicleID))
+            s.miles += mine.filter { $0.vehicleID == vehicleID }.compactMap { tanks[$0.id]?.distance }.reduce(0, +)
+        }
+        if let last = mine.first, let v = store.vehicle(last.vehicleID) {
+            s.lastCar = "\(v.name) · \(last.date.formatted(.dateTime.month(.abbreviated).day()))"
+        }
+        return s
     }
 
     private var hasLicense: Bool {
