@@ -192,12 +192,10 @@ struct HomeView: View {
 /// same point last year.
 struct YearCard: View {
     @Environment(LogStore.self) private var store
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var columns: Int { sizeClass == .regular ? 4 : 2 }
-    #else
-    private let columns = 4
-    #endif
+    /// The card's own width, so the four figures share one row only when they have room
+    /// (a narrow detail column, like the iPhone Duo's beside the sidebar, keeps two rows).
+    @State private var width: CGFloat = 0
+    private var columns: Int { width >= 560 ? 4 : 2 }
 
     var body: some View {
         let cal = Calendar.current
@@ -244,6 +242,7 @@ struct YearCard: View {
         .padding(18)
         .foregroundStyle(.white)
         .background(Theme.panel(Theme.accent), in: .rect(cornerRadius: 22, style: .continuous))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityElement(children: .combine)
     }
 

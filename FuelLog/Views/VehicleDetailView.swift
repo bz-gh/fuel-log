@@ -12,6 +12,9 @@ struct VehicleDetailView: View {
     @State private var editingEvent: VehicleEvent?
     @State private var editingExpense: Expense?
     @State private var checkingRecalls = false
+    /// Width of the page itself: on an open iPhone Duo or a narrow iPad window the detail column
+    /// can be regular size class yet too narrow for two cards side by side.
+    @State private var pageWidth: CGFloat = 0
     @State private var selecting = false
     @State private var pickedFuel: Set<UUID> = []
     @State private var pickedService: Set<UUID> = []
@@ -37,7 +40,7 @@ struct VehicleDetailView: View {
                 if !selecting {
                 HeroCard(vehicle: vehicle, summary: summary, tint: tint)
 
-                if isWide {
+                if isWide && pageWidth >= 620 {
                     HStack(alignment: .top, spacing: 16) {
                         DashboardCard(summary: summary).frame(maxHeight: .infinity, alignment: .top)
                         RangeCard(summary: summary, entries: entries).frame(maxHeight: .infinity, alignment: .top)
@@ -90,6 +93,7 @@ struct VehicleDetailView: View {
             .padding(.bottom, isWide ? 0 : 72)
             #endif
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .background(Theme.background)
         .navigationTitle(selecting ? "Select Records" : vehicle.displayName)
         .safeAreaInset(edge: .bottom) {
