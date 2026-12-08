@@ -279,7 +279,7 @@ struct VehicleForm: View {
                 } header: {
                     Text("Insurance")
                 } footer: {
-                    Text("Fuel Log reminds you 2 weeks before your registration or insurance is due.")
+                    Text("Tankful reminds you 2 weeks before your registration or insurance is due.")
                 }
 
                 Section {

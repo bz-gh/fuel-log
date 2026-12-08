@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import FuelLogCore
 
 extension UTType {
-    /// A whole Fuel Log, photos included (JSON inside). Declared in Info.plist.
+    /// A whole Tankful, photos included (JSON inside). Declared in Info.plist.
     static let fuelLogBackup = UTType(exportedAs: "com.brianzandy.fuellog.backup", conformingTo: .json)
 }
 
@@ -174,7 +174,7 @@ struct DeviceBackupsView: View {
     var body: some View {
         Form {
             if entries.isEmpty {
-                Text("None yet. Fuel Log makes one the first time you open it each day.")
+                Text("None yet. Tankful makes one the first time you open it each day.")
                     .foregroundStyle(.secondary)
             } else {
                 Section {

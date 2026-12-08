@@ -29,9 +29,9 @@ public enum AutoBackup {
         .sorted { $0.date > $1.date }
     }
 
-    /// "Fuel Log 2026-12-07"
+    /// "Tankful 2026-12-07"
     public static func name(for date: Date) -> String {
-        "Fuel Log " + date.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
+        "Tankful " + date.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
                                                timeZone: .current, calendar: Calendar(identifier: .gregorian)))
     }
 

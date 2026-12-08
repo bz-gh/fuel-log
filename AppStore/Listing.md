@@ -1,4 +1,4 @@
-# App Store listing: Fuel Log 1.0
+# App Store listing: Tankful 1.0
 
 Copy each field into App Store Connect. Character limits are Apple's; the count after each
 field is this draft's length.
@@ -7,15 +7,15 @@ field is this draft's length.
 
 ## App name (30 max)
 
-**Fuel Log: MPG & Car Tracker** (27)
+**Tankful: MPG & Car Toolbox** (26)
 
-Alternatives if taken: **Fuel Log – Real MPG** (19), **Fuel Log: Gas Mileage** (21)
+On the home screen the app is just **Tankful**.
 
 ## Subtitle (30 max)
 
-**Real MPG vs. your dashboard** (27)
+**MPG tracker, records & cards** (28)
 
-Alternative: **Fill-ups, MPG & maintenance** (27)
+Alternative: **Real MPG, service & car cards** (29)
 
 ## Category
 
@@ -24,57 +24,72 @@ Alternative: **Fill-ups, MPG & maintenance** (27)
 
 ## Promotional text (170 max, can be changed any time without review)
 
-> Is your car's trip computer telling the truth? Log a fill-up and see your real MPG next to what the dashboard claims, for every car you own, rent or have sold. (159)
+> Track real MPG and everything about your car: scan the pump, log service, see what it really costs, and keep insurance cards and licenses ready. All private, in iCloud. (168)
 
 ## Description (4,000 max)
 
-> Fuel Log shows the real fuel economy of every car you drive, and how far off your car's own trip computer is.
->
-> Many cars report their MPG a few percent high. Fuel Log works out the real number from your fill-ups, puts it next to what the dashboard says, and shows you the difference, tank by tank.
+> Tankful tracks the real fuel economy of every car you drive, and keeps everything else about your car in one place: service, costs, insurance cards, licenses and more.
 >
 > REAL MPG VS. YOUR DASHBOARD
 > • Enter the odometer and gallons, and the real MPG for that tank appears as you type
-> • Add what the trip computer said, and see exactly how far off it was
-> • A running average shows whether your car is optimistic, pessimistic or spot on
+> • Add what the trip computer said, and see how far off it was, tank by tank
+> • Partial fills and missed fill-ups are handled, so your averages stay accurate
 >
-> EVERY CAR YOU DRIVE
+> SNAP THE PUMP
+> • Point the camera at the pump or a receipt, and Tankful fills in gallons, price and total
+> • It only fills in numbers that check out (gallons × price = total)
+> • Read entirely on your device; the picture is never stored or sent
+>
+> YOUR WHOLE GARAGE AT A GLANCE
+> • Home shows this year's spending, miles and price per gallon across all your cars
+> • Needs Attention flags service that's due and renewals coming up
 > • Keep the cars you own, rentals and past cars in one place
-> • Add a photo and the VIN for each car
-> • Partial fills and missed fill-ups are handled correctly, so your averages stay accurate
 >
-> SEE THE TRENDS
-> • A chart of MPG for every tank, with the trip computer's readings alongside
-> • Best and worst tanks, average price per gallon, cost per mile and total spend
-> • A yearly summary across all your cars
+> A TOOLBOX FOR EVERY CAR
+> • Plate, VIN, insurance company, policy number and claims line, one tap to copy or call
+> • Tire size and pressures, oil type and capacity, fuel grade, wipers and paint color
+> • Pictures of your insurance card and registration, scanned straight from the camera
+> • Look up a VIN to fill in the year, make, model, trim and engine
+> • Check NHTSA safety recalls for your car's model and year
+> • A timeline of everything that happens: purchase, road trips, accidents, inspections, recalls, sale
+>
+> WHAT IT REALLY COSTS
+> • Log insurance, registration, loan payments, parking, tolls and more, once or repeating
+> • See the total cost of ownership, per month and per mile, and the value lost when you sell
 >
 > MAINTENANCE AND REMINDERS
-> • Log oil changes, tire rotations, brakes, inspections and anything else
-> • See when each job was last done, in miles and time
-> • Set reminders by miles, months or both (whichever comes first), and get a notification when service is due
+> • Log oil changes, tire rotations, brakes and anything else, with receipts and photos
+> • Reminders by miles, months or both, whichever comes first
+> • Heads-up notifications before registration, insurance or a driver's license expires
 >
-> BRING YOUR HISTORY
-> • Import your fill-up and service history from a Fuelly CSV export
-> • Export everything to a spreadsheet-friendly CSV at any time
+> EVERY DRIVER
+> • Keep each driver's license details and pictures of the front and back
+> • Record who filled up, and see each driver's fill-ups and miles for the year
+> • Optional Face ID lock for drivers and card pictures
+> • Ask Siri: "Show my insurance card in Tankful"
 >
-> PRIVATE BY DESIGN
+> YOUR DATA, YOUR WAY
 > • No account, no ads, no tracking
-> • Your log syncs between your iPhone, iPad and Mac through your own iCloud Drive
-> • Your data is stored as plain files in a Fuel Log folder you can see in Files and Finder
+> • Syncs between your iPhone, iPad and Mac through your own iCloud Drive
+> • A daily backup on each device, plus one-file backups you can keep anywhere
+> • Import your history from a Fuelly CSV; export to a spreadsheet any time
 >
-> Made for iPhone, iPad and Mac, with full dark mode.
+> Made for iPhone, iPhone Duo, iPad and Mac, with full dark mode.
 
-(about 1,670)
+(about 2,500)
 
 ## Keywords (100 max, commas, no spaces after commas)
 
-**mpg,gas mileage,fuel economy,fill up,car log,maintenance,oil change,reminder,trip computer,vehicle** (98)
+**gas mileage,fuel,fill up,maintenance,oil change,insurance card,recall,vin,driver license,expenses** (97)
 
-Don't add other apps' names (like Fuelly or GasBuddy) here: Apple's guidelines (2.3.7) don't allow
-trademarks or competitor names in keywords. Mentioning Fuelly import in the description is fine.
+Words already in the name and subtitle (MPG, car, toolbox, tracker, records, cards) are indexed
+from there, so they're left out here to save room. Don't add other apps' names (like Fuelly or
+GasBuddy): Apple's guidelines (2.3.7) don't allow competitor names in keywords. Mentioning Fuelly
+import in the description is fine.
 
 ## What's New (version 1.0)
 
-> First release. Welcome to Fuel Log! (37)
+> First release of Tankful. Track real MPG and keep your whole car organized: fill-ups, service, costs, cards and drivers. (120)
 
 ## URLs
 
@@ -99,7 +114,11 @@ Answer **None** to every content question. Result: **4+**.
 - Result: **Data Not Collected**
 
 This matches `FuelLog/PrivacyInfo.xcprivacy`. iCloud Drive storage is Apple's service under the
-user's own account, so it isn't collection by you.
+user's own account, so it isn't collection by you. VIN and recall lookups go straight from the
+device to NHTSA's public database only when the user taps, and neither you nor a partner receives
+them. Apple's definition of "collect" is data that you or your partners can access, so this still
+reads as Data Not Collected, but it's your call to confirm. Card and license pictures stay in the
+user's iCloud Drive.
 
 ## Pricing
 
@@ -110,7 +129,7 @@ Your call. One purchase covers iPhone, iPad and Mac (universal purchase) because
 - Sign-in required: **No**
 - Notes:
 
-> Fuel Log needs no account. To try it, tap "Add Your First Vehicle", then "Log Fill-up" twice with increasing odometer readings to see real MPG. Entering a "Dashboard MPG" on the second fill-up shows the dashboard comparison. Settings › Import accepts a Fuelly CSV export; a sample file isn't required to review the app. Data syncs through the user's own iCloud Drive; with iCloud off, data stays on the device.
+> Tankful needs no account. To try it, tap "Add Your First Vehicle", then "Log Fill-up" twice with increasing odometer readings to see real MPG; entering a "Dashboard MPG" on the second fill-up shows the dashboard comparison. "From Photo" in a fill-up reads gallons, price and total from a pump or receipt picture on the device. The Drivers page stores license details and card pictures the user adds; Settings › Privacy can lock them behind Face ID. "Look Up This VIN" (Edit Vehicle) and "Check for Recalls" (a car's ••• menu) query NHTSA's public vehicle database, sending only the VIN or make/model/year, and only when tapped. Siri: "Show my insurance card in Tankful". Data syncs through the user's own iCloud Drive; with iCloud off, data stays on the device.
 
 ## Export compliance
 

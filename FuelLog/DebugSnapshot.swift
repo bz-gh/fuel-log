@@ -21,6 +21,15 @@ struct DebugCommands: Commands {
         // translucent material view otherwise draws nothing into a snapshot.
         let bounds = frameView.bounds
         let scale = window.backingScaleFactor
+        // FUELLOG_SNAPSHOT_MODE=cache draws through AppKit instead, which includes table views
+        // (the sidebar list) that the layer render leaves blank.
+        if ProcessInfo.processInfo.environment["FUELLOG_SNAPSHOT_MODE"] == "cache",
+           let rep = frameView.bitmapImageRepForCachingDisplay(in: bounds) {
+            frameView.cacheDisplay(in: bounds, to: rep)
+            let name = "mac-\(Int(Date().timeIntervalSince1970)).png"
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: name))
+            return
+        }
         guard let layer = frameView.layer,
               let ctx = CGContext(data: nil, width: Int(bounds.width * scale), height: Int(bounds.height * scale),
                                   bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,

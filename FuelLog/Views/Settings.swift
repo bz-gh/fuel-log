@@ -103,7 +103,7 @@ struct SettingsView: View {
 
                 Section("About") {
                     LabeledContent("Version", value: versionText)
-                    Text("Fuel Log has no accounts, ads, or tracking. What you log goes only to your own iCloud Drive. Looking up a VIN or checking recalls sends just the VIN, or the make, model and year, to NHTSA's public vehicle database.")
+                    Text("Tankful has no accounts, ads, or tracking. What you log goes only to your own iCloud Drive. Looking up a VIN or checking recalls sends just the VIN, or the make, model and year, to NHTSA's public vehicle database.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -144,7 +144,7 @@ struct SettingsView: View {
     private var storageFooter: String {
         let export = "Export CSV makes a spreadsheet of fill-ups and services; use a backup to keep everything."
         if store.location == .iCloud {
-            return "Your log is stored as small files in the Fuel Log folder in iCloud Drive, so you can always see it in Files or Finder. " + export
+            return "Your log is stored as small files in the Tankful folder in iCloud Drive, so you can always see it in Files or Finder. " + export
         }
         return "Sign in to iCloud and turn on iCloud Drive to sync your log between your iPhone, iPad and Mac. " + export
     }
@@ -216,7 +216,7 @@ private struct DataTransfer: ViewModifier {
                 Color.clear
                     .fileExporter(isPresented: Binding(get: { document != nil }, set: { if !$0 { document = nil } }),
                                   document: document, contentType: .commaSeparatedText,
-                                  defaultFilename: "Fuel Log \(Self.today)") { result in
+                                  defaultFilename: "Tankful \(Self.today)") { result in
                         if case .failure(let e) = result { error = e.localizedDescription }
                     }
             }
@@ -320,7 +320,7 @@ struct WelcomeView: View {
                     .padding(.top, 24)
 
                 VStack(spacing: 8) {
-                    Text("Welcome to Fuel Log")
+                    Text("Welcome to Tankful")
                         .font(.largeTitle.weight(.bold))
                         .multilineTextAlignment(.center)
                     Text("Know what your cars really get.")

@@ -148,8 +148,8 @@ enum CardIntents {
         case noVehicles, noDrivers
         var localizedStringResource: LocalizedStringResource {
             switch self {
-            case .noVehicles: "There are no vehicles in Fuel Log yet."
-            case .noDrivers: "There are no drivers in Fuel Log yet."
+            case .noVehicles: "There are no vehicles in Tankful yet."
+            case .noDrivers: "There are no drivers in Tankful yet."
             }
         }
     }

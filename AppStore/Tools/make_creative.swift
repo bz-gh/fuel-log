@@ -84,20 +84,20 @@ if search {
     let safeX = (W - H * 1.5) / 2
     let left = safeX + H * 0.02
     var y = H * 0.68
-    y -= text("Is your dashboard honest?", size: H * 0.085, weight: .heavy, alpha: 1, at: CGPoint(x: left, y: y), width: H * 0.5, align: .left)
+    y -= text("Real MPG. Your whole car.", size: H * 0.085, weight: .heavy, alpha: 1, at: CGPoint(x: left, y: y), width: H * 0.5, align: .left)
     y -= H * 0.035
-    _ = text("Real MPG next to what your trip computer claims, for every car.", size: H * 0.036, weight: .semibold, alpha: 0.82, at: CGPoint(x: left, y: y), width: H * 0.56, align: .left)
+    _ = text("Fill-ups, service, costs, cards and drivers in one toolbox.", size: H * 0.036, weight: .semibold, alpha: 0.82, at: CGPoint(x: left, y: y), width: H * 0.56, align: .left)
     let cx = W * 0.66
-    phone("iphone-1-garage.png", center: CGPoint(x: cx - H * 0.27, y: H * 0.47), height: ph * 0.86, angle: 8, dim: 0.08)
-    phone("iphone-5-dark.png", center: CGPoint(x: cx + H * 0.27, y: H * 0.47), height: ph * 0.86, angle: -8, dim: 0.08)
+    phone("iphone-1-home.png", center: CGPoint(x: cx - H * 0.27, y: H * 0.47), height: ph * 0.86, angle: 8, dim: 0.08)
+    phone("iphone-6-drivers.png", center: CGPoint(x: cx + H * 0.27, y: H * 0.47), height: ph * 0.86, angle: -8, dim: 0.08)
     phone("iphone-2-detail.png", center: CGPoint(x: cx, y: H * 0.5), height: ph, angle: 0)
 } else {
     // Header: five phones fanned across the middle, the comparison screen in front.
     let cy = H * 0.5
-    phone("iphone-4-fillup.png", center: CGPoint(x: W * 0.5 - H * 0.82, y: cy - H * 0.04), height: ph * 0.78, angle: 10, dim: 0.15)
-    phone("iphone-3-trends.png", center: CGPoint(x: W * 0.5 + H * 0.82, y: cy - H * 0.04), height: ph * 0.78, angle: -10, dim: 0.15)
-    phone("iphone-1-garage.png", center: CGPoint(x: W * 0.5 - H * 0.43, y: cy - H * 0.01), height: ph * 0.89, angle: 5, dim: 0.06)
-    phone("iphone-5-dark.png", center: CGPoint(x: W * 0.5 + H * 0.43, y: cy - H * 0.01), height: ph * 0.89, angle: -5, dim: 0.06)
+    phone("iphone-3-scan.png", center: CGPoint(x: W * 0.5 - H * 0.82, y: cy - H * 0.04), height: ph * 0.78, angle: 10, dim: 0.15)
+    phone("iphone-5-costs.png", center: CGPoint(x: W * 0.5 + H * 0.82, y: cy - H * 0.04), height: ph * 0.78, angle: -10, dim: 0.15)
+    phone("iphone-1-home.png", center: CGPoint(x: W * 0.5 - H * 0.43, y: cy - H * 0.01), height: ph * 0.89, angle: 5, dim: 0.06)
+    phone("iphone-6-drivers.png", center: CGPoint(x: W * 0.5 + H * 0.43, y: cy - H * 0.01), height: ph * 0.89, angle: -5, dim: 0.06)
     phone("iphone-2-detail.png", center: CGPoint(x: W * 0.5, y: cy), height: ph, angle: 0)
 }
 

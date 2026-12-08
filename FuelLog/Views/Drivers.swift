@@ -277,7 +277,7 @@ struct DriverForm: View {
                 } header: {
                     Text("License")
                 } footer: {
-                    Text("After saving, add pictures of the license from the driver's card on the Drivers page. Fuel Log reminds you a month before it expires.")
+                    Text("After saving, add pictures of the license from the driver's card on the Drivers page. Tankful reminds you a month before it expires.")
                 }
 
                 Section("Notes") {

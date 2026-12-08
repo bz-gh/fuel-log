@@ -20,6 +20,7 @@ struct ContentView: View {
     #endif
     @State private var selection: SidebarItem? = .home
     @State private var compactColumn = NavigationSplitViewColumn.detail
+    @State private var columnVisibility = NavigationSplitViewVisibility.automatic
     @State private var importing = false
     @State private var exporting = false
     @State private var showingSettings = false
@@ -38,7 +39,7 @@ struct ContentView: View {
     var body: some View {
         // Before any child view draws, so every car gets its own colour everywhere.
         let _ = Theme.assignColors(store.vehicles, firstLogged: firstLogged)
-        NavigationSplitView(preferredCompactColumn: $compactColumn) {
+        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
             List(selection: $selection) {
                 if !store.vehicles.isEmpty && !selecting {
                     Label("Home", systemImage: "house.fill")
@@ -107,7 +108,7 @@ struct ContentView: View {
                 }
             }
             #endif
-            .navigationTitle(selecting ? "Select Vehicles" : "Fuel Log")
+            .navigationTitle(selecting ? "Select Vehicles" : "Tankful")
             .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 440)
             .toolbar {
                 if selecting {
@@ -183,6 +184,24 @@ struct ContentView: View {
             // The vehicle list is still reachable with the back button, but never leave the detail empty.
             if new == nil && !isCompact { selection = .home }
         }
+        #if DEBUG
+        // Screenshot runs: FUELLOG_SELECT=drivers or a vehicle's name opens that page once loaded.
+        .task(id: store.isLoaded) {
+            guard store.isLoaded, let target = ProcessInfo.processInfo.environment["FUELLOG_SELECT"] else { return }
+            // FUELLOG_HIDE_SIDEBAR=1: Mac window snapshots can't draw the sidebar.
+            if ProcessInfo.processInfo.environment["FUELLOG_HIDE_SIDEBAR"] != nil { columnVisibility = .detailOnly }
+            if target == "drivers" { selection = .drivers }
+            else if let v = store.vehicles.first(where: { $0.name == target || $0.displayName == target }) { selection = .vehicle(v.id) }
+        }
+        #if os(macOS)
+        // FUELLOG_SNAPSHOT_AFTER=<seconds> saves a window snapshot (see DebugSnapshot) without a keypress.
+        .task(id: store.isLoaded) {
+            guard store.isLoaded, let s = ProcessInfo.processInfo.environment["FUELLOG_SNAPSHOT_AFTER"], let delay = Double(s) else { return }
+            try? await Task.sleep(for: .seconds(delay))
+            DebugCommands.snapshot()
+        }
+        #endif
+        #endif
         .task(id: store.isLoaded) {
             // The first launch each day saves a copy of the log as it was, before anything is changed.
             if store.isLoaded, UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true {

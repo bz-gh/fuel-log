@@ -3,24 +3,24 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleDisplayName</key><string>Fuel Log</string>
+	<key>CFBundleDisplayName</key><string>Tankful</string>
 	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>Fuel Log</string>
+	<key>CFBundleName</key><string>Tankful</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
-	<key>NSCameraUsageDescription</key><string>Fuel Log reads gallons, price and total from the pump display or your receipt, and scans driver's licenses and insurance cards. Pump and receipt images are read on this device and never stored; card scans are saved only to your own iCloud Drive.</string>
-	<key>NSFaceIDUsageDescription</key><string>Fuel Log can ask for Face ID before showing drivers' license details and pictures of your cards.</string>
+	<key>NSCameraUsageDescription</key><string>Tankful reads gallons, price and total from the pump display or your receipt, and scans driver's licenses and insurance cards. Pump and receipt images are read on this device and never stored; card scans are saved only to your own iCloud Drive.</string>
+	<key>NSFaceIDUsageDescription</key><string>Tankful can ask for Face ID before showing drivers' license details and pictures of your cards.</string>
 	<key>UILaunchScreen</key><dict/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key><string>com.brianzandy.fuellog.backup</string>
-			<key>UTTypeDescription</key><string>Fuel Log Backup</string>
+			<key>UTTypeDescription</key><string>Tankful Backup</string>
 			<key>UTTypeConformsTo</key><array><string>public.json</string><string>public.data</string></array>
 			<key>UTTypeTagSpecification</key>
 			<dict><key>public.filename-extension</key><array><string>fuellogbackup</string></array></dict>
@@ -41,14 +41,14 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<!-- Shows the data as a "Fuel Log" folder in iCloud Drive / the Files app.
+	<!-- Shows the data as a "Tankful" folder in iCloud Drive / the Files app.
 	     The key must match ICLOUD_CONTAINER in project.yml. -->
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.brianzandy.FuelLog</key>
 		<dict>
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key><true/>
-			<key>NSUbiquitousContainerName</key><string>Fuel Log</string>
+			<key>NSUbiquitousContainerName</key><string>Tankful</string>
 			<key>NSUbiquitousContainerSupportedFolderLevels</key><string>Any</string>
 		</dict>
 	</dict>

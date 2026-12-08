@@ -77,7 +77,7 @@ struct ScanButtons: View {
                 if reading.verified {
                     onRead(reading)
                 } else {
-                    problem = "Fuel Log only fills in numbers it can check: gallons × price has to match the total. "
+                    problem = "Tankful only fills in numbers it can check: gallons × price has to match the total. "
                         + "Receipts work best. For the pump, get close so the display fills the photo, straight on and without glare."
                 }
             } catch {
@@ -94,7 +94,7 @@ struct ScanButtons: View {
         case .notDetermined:
             if await AVCaptureDevice.requestAccess(for: .video) { showingLive = true }
         default:
-            problem = "Fuel Log needs the camera to scan the pump. Turn it on in Settings › Apps › Fuel Log › Camera, "
+            problem = "Tankful needs the camera to scan the pump. Turn it on in Settings › Apps › Tankful › Camera, "
                 + "or use From Photo instead."
         }
     }

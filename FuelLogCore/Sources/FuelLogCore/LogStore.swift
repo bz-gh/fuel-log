@@ -4,9 +4,9 @@ import Observation
 
 /// Keeps the log in iCloud Drive as one JSON file per record:
 ///
-///     iCloud Drive/Fuel Log/Vehicles/<id>.json
-///     iCloud Drive/Fuel Log/Fill-ups/<id>.json
-///     iCloud Drive/Fuel Log/Service/<id>.json
+///     iCloud Drive/Tankful/Vehicles/<id>.json
+///     iCloud Drive/Tankful/Fill-ups/<id>.json
+///     iCloud Drive/Tankful/Service/<id>.json
 ///
 /// One file per record means two devices editing different fill-ups never conflict, and
 /// iCloud only has to move the files that changed. Falls back to local storage when
@@ -436,8 +436,8 @@ public final class LogStore {
         case notABackup, tooNew
         public var errorDescription: String? {
             switch self {
-            case .notABackup: "That file isn't a Fuel Log backup."
-            case .tooNew: "That backup was made by a newer version of Fuel Log. Update the app, then try again."
+            case .notABackup: "That file isn't a Tankful backup."
+            case .tooNew: "That backup was made by a newer version of Tankful. Update the app, then try again."
             }
         }
     }
@@ -505,7 +505,7 @@ public final class LogStore {
             }
         }
 
-        // Anything already here (by import key, or by ID for Fuel Log's own exports) is skipped.
+        // Anything already here (by import key, or by ID for Tankful's own exports) is skipped.
         var seen = Set(fuelEntries.compactMap(\.importKey) + services.compactMap(\.importKey)
                        + fuelEntries.map { "fuellog|\($0.id.uuidString)" } + services.map { "fuellog|\($0.id.uuidString)" })
         for var e in result.fuel {

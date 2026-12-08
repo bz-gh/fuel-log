@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/PropertyList-1.0.dtd">
 <!-- Privacy manifest required for App Store submission.
-     Fuel Log collects no data and does no tracking: the log stays on the device and in the
+     Tankful collects no data and does no tracking: the log stays on the device and in the
      user's own iCloud Drive. Declared API uses:
      - UserDefaults: the appearance setting (@AppStorage). CA92.1 = this app only.
      - File timestamps: newest-copy-wins conflict resolution reads NSFileVersion modification

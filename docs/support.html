@@ -3,39 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Support · Fuel Log</title>
+<title>Support · Tankful</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-<header><a href="index.html"><img src="icon.png" alt=""></a><h1>Fuel Log Support</h1></header>
+<header><a href="index.html"><img src="icon.png" alt=""></a><h1>Tankful Support</h1></header>
 
 <div class="card">
 <p>Need help or found a bug? <a href="https://github.com/bz-gh/fuel-log/issues/new">Open an issue on GitHub</a> with your device and what happened. Replies usually within a few days.</p>
 </div>
 
 <h2>How is real MPG calculated?</h2>
-<p>Fill the tank completely and mark the fill-up as <strong>Full tank</strong>. At the next full fill-up, Fuel Log divides the miles driven since the last full tank by all the gallons added since, including any partial fills in between. Averages are weighted by distance, so long tanks count more than short ones.</p>
+<p>Fill the tank completely and mark the fill-up as <strong>Full tank</strong>. At the next full fill-up, Tankful divides the miles driven since the last full tank by all the gallons added since, including any partial fills in between. Averages are weighted by distance, so long tanks count more than short ones.</p>
 
 <h2>How do I compare with my dashboard?</h2>
-<p>Reset your car's trip computer at each full fill-up. At the next one, enter what it showed in <strong>Dashboard MPG</strong>. Fuel Log shows how far off it was for that tank, and the average across all tanks with a reading.</p>
+<p>Reset your car's trip computer at each full fill-up. At the next one, enter what it showed in <strong>Dashboard MPG</strong>. Tankful shows how far off it was for that tank, and the average across all tanks with a reading.</p>
 
 <h2>I forgot to log a fill-up</h2>
-<p>On the next fill-up, turn on <strong>Missed the last fill-up</strong>. Fuel Log starts counting fresh from there, so one missing entry doesn't throw off your averages.</p>
+<p>On the next fill-up, turn on <strong>Missed the last fill-up</strong>. Tankful starts counting fresh from there, so one missing entry doesn't throw off your averages.</p>
 
 <h2>How do reminders work?</h2>
-<p>A reminder repeats every so many miles, months, or both, whichever comes first. It counts from the most recent service record that includes that job, so logging the service resets it. Fuel Log estimates the due date from your recent driving and sends a notification at 9 AM that day.</p>
+<p>A reminder repeats every so many miles, months, or both, whichever comes first. It counts from the most recent service record that includes that job, so logging the service resets it. Tankful estimates the due date from your recent driving and sends a notification at 9 AM that day.</p>
 
 <h2>Syncing between devices</h2>
-<p>Fuel Log syncs through iCloud Drive. Sign in to the same Apple Account on each device and turn on iCloud Drive in Settings (or System Settings on Mac). Your log appears as a <strong>Fuel Log</strong> folder in Files and Finder. If Fuel Log says “On this device only”, iCloud Drive is off or not signed in.</p>
+<p>Tankful syncs through iCloud Drive. Sign in to the same Apple Account on each device and turn on iCloud Drive in Settings (or System Settings on Mac). Your log appears as a <strong>Tankful</strong> folder in Files and Finder. If Tankful says “On this device only”, iCloud Drive is off or not signed in.</p>
 
 <h2>Moving from Fuelly</h2>
-<p>Export your data from Fuelly as a CSV, then in Fuel Log choose <strong>Import Fuelly / GasBuddy CSV…</strong> (in the + menu or Settings). Importing the same file again is safe: anything already in your log is skipped.</p>
+<p>Export your data from Fuelly as a CSV, then in Tankful choose <strong>Import Fuelly / GasBuddy CSV…</strong> (in the + menu or Settings). Importing the same file again is safe: anything already in your log is skipped.</p>
 
 <h2>Backing up</h2>
-<p>Settings › <strong>Export CSV…</strong> saves your whole log as a spreadsheet-friendly file. Importing it restores everything, and importing it twice never creates duplicates.</p>
+<p>Settings › Backups › <strong>Back Up Everything…</strong> saves one file with every vehicle, fill-up, service record, expense, event, driver and picture. Keep it somewhere other than iCloud Drive. <strong>Restore from File…</strong> adds back anything missing and never deletes, so restoring twice is harmless. Tankful also keeps a daily backup on each device for the last seven days (Settings › Backups › Backups on This Device). <strong>Export CSV…</strong> is still there for a spreadsheet of fill-ups and services.</p>
 
-<nav><a href="index.html">Fuel Log</a><a href="privacy.html">Privacy Policy</a></nav>
+<h2>Scanning the pump or a receipt</h2>
+<p>In a new fill-up, tap <strong>Scan Pump</strong> (iPhone) or <strong>From Photo</strong>. Tankful only fills in numbers it can check: gallons × price has to equal the total. Receipts read best. For a pump, get close so the display fills the frame, straight on and without glare. Everything is read on your device.</p>
+
+<h2>Drivers, licenses and cards</h2>
+<p>Add drivers from the <strong>Drivers</strong> page, and pictures of each license, insurance card and registration (scan them with the camera, or pick from Photos or Files). Tankful reminds you a month before a license expires. To keep these private, turn on Settings › Privacy › <strong>Require Face ID</strong>; they lock again when you leave the app.</p>
+
+<h2>Showing a card with Siri</h2>
+<p>Say “Show my insurance card in Tankful”, “Show my license in Tankful” or “Show my registration in Tankful”. You can also add these to the Shortcuts app or the Action button.</p>
+
+<h2>Cost of ownership</h2>
+<p>On a car's page, <strong>Add Expense</strong> for insurance, registration, loan payments, parking, tolls and more. Expenses can repeat monthly or yearly. Tankful adds them to fuel and maintenance, and to value lost if you've logged the purchase and sale prices, to show cost per month and per mile.</p>
+
+<h2>VIN lookup and recalls</h2>
+<p>In Edit Vehicle, <strong>Look Up This VIN</strong> fills in the year, make, model, trim and engine. From a car's ••• menu, <strong>Check for Recalls</strong> lists safety recalls for its model and year. Both use NHTSA's free public database and send only the VIN, or the make, model and year. Recalls cover the model, not your exact car, so ask a dealer whether yours still needs the fix.</p>
+
+<nav><a href="index.html">Tankful</a><a href="privacy.html">Privacy Policy</a></nav>
 </main>
 </body>
 </html>
