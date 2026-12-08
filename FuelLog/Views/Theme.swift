@@ -38,6 +38,12 @@ enum Theme {
         assigned = map
     }
 
+    /// A driver's colour, from their ID so every device agrees.
+    static func color(for driver: Driver) -> Color {
+        let sum = withUnsafeBytes(of: driver.id.uuid) { $0.reduce(0) { $0 &+ Int($1) } }
+        return palette[(sum + 3) % palette.count]
+    }
+
     private static func preferredIndex(_ vehicle: Vehicle) -> Int {
         let sum = withUnsafeBytes(of: vehicle.id.uuid) { $0.reduce(0) { $0 &+ Int($1) } }
         return sum % palette.count

@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(LogStore.self) private var store
     @Environment(AppCommands.self) private var commands
     let open: (UUID) -> Void
+    var openDrivers: () -> Void = {}
     @State private var logging: FuelEntry?
     @State private var loggingService: ServiceRecord?
     #if os(iOS)
@@ -31,7 +32,7 @@ struct HomeView: View {
                 let due = attention
                 let renewals = renewalsDue
                 if !due.isEmpty || !renewals.isEmpty {
-                    AttentionCard(items: due, renewals: renewals, open: open)
+                    AttentionCard(items: due, renewals: renewals, open: open, openDrivers: openDrivers)
                 }
 
                 if !current.isEmpty {
@@ -156,12 +157,16 @@ struct HomeView: View {
         .sorted { $0.status.level > $1.status.level }
     }
 
-    /// Registration or insurance that has lapsed or is due within a month.
+    /// Registration, insurance or a driver's license that has lapsed or is due within a month.
     private var renewalsDue: [RenewalItem] {
-        current.flatMap { v in
-            (v.info?.renewals ?? []).filter { $0.needsAttention() }.map { RenewalItem(vehicle: v, renewal: $0) }
+        let cars = current.flatMap { v in
+            (v.info?.renewals ?? []).filter { $0.needsAttention() }
+                .map { RenewalItem(id: "\(v.id)-\($0.kind.rawValue)", name: v.name, vehicleID: v.id, renewal: $0) }
         }
-        .sorted { $0.renewal.date < $1.renewal.date }
+        let licenses = store.drivers.compactMap { d in
+            d.licenseRenewal.flatMap { $0.needsAttention() ? RenewalItem(id: "\(d.id)-license", name: String(d.displayName.split(separator: " ").first ?? ""), vehicleID: nil, renewal: $0) : nil }
+        }
+        return (cars + licenses).sorted { $0.renewal.date < $1.renewal.date }
     }
 
     private var recentActivity: [ActivityItem] {
@@ -286,15 +291,19 @@ struct AttentionItem: Identifiable {
 }
 
 struct RenewalItem: Identifiable {
-    let vehicle: Vehicle
+    let id: String
+    /// The car or driver.
+    let name: String
+    /// Nil for a driver's license.
+    let vehicleID: UUID?
     let renewal: VehicleInfo.Renewal
-    var id: String { "\(vehicle.id)-\(renewal.kind.rawValue)" }
 }
 
 struct AttentionCard: View {
     let items: [AttentionItem]
     var renewals: [RenewalItem] = []
     let open: (UUID) -> Void
+    var openDrivers: () -> Void = {}
 
     private var urgent: Bool {
         items.contains { $0.status.level == .overdue } || renewals.contains { $0.renewal.daysLeft() <= 0 }
@@ -307,7 +316,7 @@ struct AttentionCard: View {
                 ForEach(renewals) { item in
                     let days = item.renewal.daysLeft()
                     let color: Color = days <= 0 ? .red : .orange
-                    Button { open(item.vehicle.id) } label: {
+                    Button { if let id = item.vehicleID { open(id) } else { openDrivers() } } label: {
                         HStack(spacing: 12) {
                             Image(systemName: item.renewal.symbol)
                                 .font(.system(size: 14, weight: .semibold))
@@ -315,10 +324,10 @@ struct AttentionCard: View {
                                 .frame(width: 32, height: 32)
                                 .background(color.gradient, in: .rect(cornerRadius: 9, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(item.renewal.title) · \(item.vehicle.name)")
+                                Text("\(item.renewal.kind == .license ? "License" : item.renewal.title) · \(item.name)")
                                     .font(.subheadline.weight(.semibold))
                                     .lineLimit(1)
-                                Text((item.renewal.kind == .registration ? "Expires " : "Renews ")
+                                Text(item.renewal.verb.capitalized + " "
                                      + item.renewal.date.formatted(.dateTime.month(.abbreviated).day().year()))
                                     .font(.caption)
                                     .foregroundStyle(days <= 0 ? color : .secondary)

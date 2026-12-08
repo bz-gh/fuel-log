@@ -13,7 +13,7 @@
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
-	<key>NSCameraUsageDescription</key><string>Fuel Log reads gallons, price and total from the pump display or your receipt. The camera image is read on this device and never stored or sent anywhere.</string>
+	<key>NSCameraUsageDescription</key><string>Fuel Log reads gallons, price and total from the pump display or your receipt, and scans driver's licenses and insurance cards. Pump and receipt images are read on this device and never stored; card scans are saved only to your own iCloud Drive.</string>
 	<key>UILaunchScreen</key><dict/>
 	<key>UISupportedInterfaceOrientations~iphone</key>
 	<array>

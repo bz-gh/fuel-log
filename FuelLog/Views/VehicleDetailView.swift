@@ -911,11 +911,13 @@ struct DetailsCard: View {
                                 .controlSize(.small)
                         }
                     }
+                    cards(info)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14, alignment: .top)],
                               alignment: .leading, spacing: 14) {
                         if info.hasRegistration { registration(info) }
                         if info.hasInsurance { insurance(info) }
+                        cards(info)
                         if let vin = vehicle.vin {
                             DetailGroup(title: "VIN", symbol: "barcode") {
                                 DetailRow(value: vin, mono: true, copyable: true)
@@ -977,6 +979,20 @@ struct DetailsCard: View {
             }
             if let date = info.insuranceRenews {
                 RenewalRow(label: "Renews", renewal: .init(kind: .insurance, date: date))
+            }
+        }
+    }
+
+    /// Pictures of the insurance card and registration, to show when asked.
+    private func cards(_ info: VehicleInfo) -> some View {
+        DetailGroup(title: "Cards", symbol: "wallet.pass.fill") {
+            CardPhotoPair(title: "Insurance card", photos: info.insuranceCard, tint: tint,
+                          viewerTitle: "\(vehicle.name) Insurance") { jpeg, side in
+                store.setCardPhoto(jpeg, vehicleID: vehicle.id, card: .insurance, side: side)
+            }
+            CardPhotoPair(title: "Registration", photos: info.registrationCard, sides: [.front], tint: tint,
+                          viewerTitle: "\(vehicle.name) Registration") { jpeg, side in
+                store.setCardPhoto(jpeg, vehicleID: vehicle.id, card: .registration, side: side)
             }
         }
     }

@@ -4,6 +4,7 @@ import FuelLogCore
 /// What the sidebar can show in the detail column.
 enum SidebarItem: Hashable {
     case home
+    case drivers
     case vehicle(UUID)
 }
 
@@ -40,6 +41,9 @@ struct ContentView: View {
                 if !store.vehicles.isEmpty && !selecting {
                     Label("Home", systemImage: "house.fill")
                         .tag(SidebarItem.home)
+                    Label("Drivers", systemImage: "person.text.rectangle.fill")
+                        .badge(store.drivers.count)
+                        .tag(SidebarItem.drivers)
                 }
                 ForEach(Vehicle.Status.allCases, id: \.self) { status in
                     let group = store.vehicles.filter { $0.status == status }
@@ -134,6 +138,8 @@ struct ContentView: View {
         } detail: {
             if case .vehicle(let id) = selection, let vehicle = store.vehicle(id) {
                 VehicleDetailView(vehicle: vehicle)
+            } else if selection == .drivers {
+                DriversView()
             } else if isLoading {
                 LoadingView()
             } else if isEmpty {
@@ -142,7 +148,7 @@ struct ContentView: View {
                 NavigationStack(path: $homePath) {
                     HomeView(open: { id in
                         if isCompact { homePath.append(id) } else { selection = .vehicle(id) }
-                    })
+                    }, openDrivers: { selection = .drivers })
                     .navigationDestination(for: UUID.self) { id in
                         if let vehicle = store.vehicle(id) { VehicleDetailView(vehicle: vehicle) }
                     }

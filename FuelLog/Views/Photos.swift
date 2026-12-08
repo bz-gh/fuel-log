@@ -22,6 +22,8 @@ struct VehiclePhoto: View {
     let photoID: UUID
     /// Longest side to decode, in pixels. Keep it small for thumbnails.
     var maxPixel = 1200
+    /// `.fit` shows the whole picture, e.g. a card scan.
+    var contentMode: ContentMode = .fill
     @State private var image: CGImage?
 
     var body: some View {
@@ -31,7 +33,7 @@ struct VehiclePhoto: View {
                 if let image {
                     Image(decorative: image, scale: 1)
                         .resizable()
-                        .scaledToFill()
+                        .aspectRatio(contentMode: contentMode)
                         .transition(.opacity)
                 }
             }

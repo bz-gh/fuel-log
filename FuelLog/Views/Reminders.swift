@@ -361,6 +361,23 @@ enum ReminderNotifier {
                 try? await center.add(request)
             }
         }
+        // Driver's licenses: a month ahead, since renewing can take a while.
+        for driver in store.drivers {
+            guard let renewal = driver.licenseRenewal else { continue }
+            if renewal.needsAttention() { attention += 1 }
+            let due = cal.startOfDay(for: renewal.date)
+            guard due > .now else { continue }
+            let early = cal.date(byAdding: .day, value: -30, to: due) ?? due
+            var when = cal.dateComponents([.year, .month, .day], from: early > .now ? early : due)
+            when.hour = 9
+            let content = UNMutableNotificationContent()
+            content.title = "Driver's license expires soon"
+            content.body = "\(driver.displayName)'s license expires " + renewal.date.formatted(.dateTime.month(.wide).day().year()) + "."
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: prefix + "license-\(driver.id.uuidString)", content: content,
+                                                trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+            try? await center.add(request)
+        }
         try? await center.setBadgeCount(attention)
     }
 }

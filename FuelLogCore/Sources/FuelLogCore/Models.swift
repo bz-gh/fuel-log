@@ -82,11 +82,15 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
     public var purchaseDate: Date?
     public var purchasePrice: Double?
 
+    /// Pictures of the insurance card and the registration, for when someone asks to see them.
+    public var insuranceCard: CardPhotos?
+    public var registrationCard: CardPhotos?
+
     public init() {}
 
     /// A dated document: registration or insurance.
     public struct Renewal: Hashable, Sendable {
-        public enum Kind: String, Sendable { case registration, insurance }
+        public enum Kind: String, Sendable { case registration, insurance, license }
         public let kind: Kind
         public let date: Date
 
@@ -95,8 +99,24 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
             self.date = date
         }
 
-        public var title: String { kind == .registration ? "Registration" : "Insurance" }
-        public var symbol: String { kind == .registration ? "doc.text.fill" : "shield.lefthalf.filled" }
+        public var title: String {
+            switch kind {
+            case .registration: "Registration"
+            case .insurance: "Insurance"
+            case .license: "Driver's License"
+            }
+        }
+
+        public var symbol: String {
+            switch kind {
+            case .registration: "doc.text.fill"
+            case .insurance: "shield.lefthalf.filled"
+            case .license: "person.text.rectangle.fill"
+            }
+        }
+
+        /// "expires" or "renews"
+        public var verb: String { kind == .insurance ? "renews" : "expires" }
 
         /// Whole days from today until the date (negative once it has passed).
         public func daysLeft(now: Date = .now, calendar: Calendar = .current) -> Int {
@@ -119,12 +139,15 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
     public var hasInsurance: Bool {
         insuranceCompany != nil || policyNumber != nil || insurancePhone != nil || insuranceRenews != nil
     }
+    /// Every card picture, so they can be cleaned up with the vehicle.
+    public var cardPhotoIDs: [UUID] { (insuranceCard?.all ?? []) + (registrationCard?.all ?? []) }
+    public var hasCards: Bool { !(insuranceCard?.isEmpty ?? true) || !(registrationCard?.isEmpty ?? true) }
     public var hasSpecs: Bool {
         tireSize != nil || tirePressureFront != nil || tirePressureRear != nil || oilType != nil
             || oilCapacity != nil || fuelGrade != nil || wiperSizes != nil || paintColor != nil
     }
     public var hasPurchase: Bool { purchaseDate != nil || purchasePrice != nil }
-    public var isEmpty: Bool { !hasRegistration && !hasInsurance && !hasSpecs && !hasPurchase }
+    public var isEmpty: Bool { !hasRegistration && !hasInsurance && !hasSpecs && !hasPurchase && !hasCards }
 
     /// Empty strings become nil and text is trimmed, so "has" checks stay honest.
     public func cleaned() -> VehicleInfo {
@@ -145,6 +168,122 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
         i.wiperSizes = c(wiperSizes)
         i.paintColor = c(paintColor)
         return i
+    }
+}
+
+/// The front and back of a card (license, insurance card, registration). Each names a file in
+/// `Photos/`, like a vehicle photo.
+public struct CardPhotos: Codable, Hashable, Sendable {
+    public enum Side: String, CaseIterable, Sendable {
+        case front, back
+        public var title: String { self == .front ? "Front" : "Back" }
+    }
+
+    public var front: UUID?
+    public var back: UUID?
+
+    public init(front: UUID? = nil, back: UUID? = nil) {
+        self.front = front
+        self.back = back
+    }
+
+    public subscript(side: Side) -> UUID? {
+        get { side == .front ? front : back }
+        set { if side == .front { front = newValue } else { back = newValue } }
+    }
+
+    public var isEmpty: Bool { front == nil && back == nil }
+    /// The pictures there are, front first.
+    public var all: [UUID] { [front, back].compactMap { $0 } }
+}
+
+/// Someone who drives your cars, with their license details to hand.
+public struct Driver: Codable, Identifiable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var dateOfBirth: Date?
+    public var licenseNumber: String?
+    /// State or province that issued the license.
+    public var licenseRegion: String?
+    /// e.g. "C", "D", "M"
+    public var licenseClass: String?
+    public var licenseIssued: Date?
+    public var licenseExpires: Date?
+    /// Restrictions and endorsements, e.g. "Corrective lenses".
+    public var restrictions: String?
+    public var phone: String?
+    public var notes: String
+    public var licensePhotos: CardPhotos?
+    public var modifiedAt: Date
+
+    public init(id: UUID = UUID(), name: String = "", dateOfBirth: Date? = nil, licenseNumber: String? = nil,
+                licenseRegion: String? = nil, licenseClass: String? = nil, licenseIssued: Date? = nil,
+                licenseExpires: Date? = nil, restrictions: String? = nil, phone: String? = nil,
+                notes: String = "", licensePhotos: CardPhotos? = nil, modifiedAt: Date = .now) {
+        self.id = id
+        self.name = name
+        self.dateOfBirth = dateOfBirth
+        self.licenseNumber = licenseNumber
+        self.licenseRegion = licenseRegion
+        self.licenseClass = licenseClass
+        self.licenseIssued = licenseIssued
+        self.licenseExpires = licenseExpires
+        self.restrictions = restrictions
+        self.phone = phone
+        self.notes = notes
+        self.licensePhotos = licensePhotos
+        self.modifiedAt = modifiedAt
+    }
+
+    public var displayName: String {
+        let t = name.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? "Driver" : t
+    }
+
+    /// "JS" for Jane Smith.
+    public var initials: String {
+        let words = displayName.split(separator: " ")
+        let letters = (words.count > 1 ? [words.first!, words.last!] : Array(words.prefix(1))).compactMap(\.first)
+        return String(letters).uppercased()
+    }
+
+    public var licenseRenewal: VehicleInfo.Renewal? {
+        licenseExpires.map { VehicleInfo.Renewal(kind: .license, date: $0) }
+    }
+
+    /// Empty strings become nil and text is trimmed.
+    public func cleaned() -> Driver {
+        func c(_ s: String?) -> String? {
+            let t = s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return t.isEmpty ? nil : t
+        }
+        var d = self
+        d.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        d.licenseNumber = c(licenseNumber)?.uppercased()
+        d.licenseRegion = c(licenseRegion)
+        d.licenseClass = c(licenseClass)?.uppercased()
+        d.restrictions = c(restrictions)
+        d.phone = c(phone)
+        d.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        return d
+    }
+
+    // Fields added later read as empty rather than failing.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        dateOfBirth = try? c.decodeIfPresent(Date.self, forKey: .dateOfBirth)
+        licenseNumber = try? c.decodeIfPresent(String.self, forKey: .licenseNumber)
+        licenseRegion = try? c.decodeIfPresent(String.self, forKey: .licenseRegion)
+        licenseClass = try? c.decodeIfPresent(String.self, forKey: .licenseClass)
+        licenseIssued = try? c.decodeIfPresent(Date.self, forKey: .licenseIssued)
+        licenseExpires = try? c.decodeIfPresent(Date.self, forKey: .licenseExpires)
+        restrictions = try? c.decodeIfPresent(String.self, forKey: .restrictions)
+        phone = try? c.decodeIfPresent(String.self, forKey: .phone)
+        notes = (try? c.decode(String.self, forKey: .notes)) ?? ""
+        licensePhotos = try? c.decodeIfPresent(CardPhotos.self, forKey: .licensePhotos)
+        modifiedAt = (try? c.decode(Date.self, forKey: .modifiedAt)) ?? .distantPast
     }
 }
 

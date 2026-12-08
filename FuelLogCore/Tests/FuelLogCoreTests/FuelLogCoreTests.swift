@@ -461,3 +461,69 @@ func realExportRoundTrips() async throws {
     let e = try d.decode(VehicleEvent.self, from: Data(json.utf8))
     #expect(e.kind == .other)
 }
+
+@MainActor @Test func driversAndCardPhotos() async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "FuelLogDrivers-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let photos = dir.appending(path: "Photos")
+    func photoFiles() throws -> Set<String> { Set(try FileManager.default.contentsOfDirectory(atPath: photos.path)) }
+    let ctx = CGContext(data: nil, width: 86, height: 54, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: 86, height: 54))
+    let png = try #require(pngData(ctx.makeImage()!))
+    let jpeg = try #require(PhotoProcessing.jpeg(from: png))
+
+    let store = LogStore()
+    await store.open(root: dir)
+    let expires = Calendar.current.date(byAdding: .day, value: 20, to: .now)!
+    store.save(Driver(name: "  zoe Park ", licenseNumber: " d123-456 ", licenseRegion: "NJ", licenseClass: "d",
+                      licenseExpires: expires, restrictions: "  ").cleaned())
+    store.save(Driver(name: "Alex Rivera"))
+    #expect(store.drivers.map(\.name) == ["Alex Rivera", "zoe Park"])
+    let zoe = store.drivers[1]
+    #expect(zoe.licenseNumber == "D123-456" && zoe.licenseClass == "D" && zoe.restrictions == nil)
+    #expect(zoe.initials == "ZP")
+    #expect(zoe.licenseRenewal?.needsAttention() == true)
+
+    store.setLicensePhoto(jpeg, driverID: zoe.id, side: .front)
+    store.setLicensePhoto(jpeg, driverID: zoe.id, side: .back)
+    let car = Vehicle(name: "Tacoma")
+    store.save(car)
+    store.setCardPhoto(jpeg, vehicleID: car.id, card: .insurance, side: .front)
+    store.setCardPhoto(jpeg, vehicleID: car.id, card: .registration, side: .front)
+    let oldInsurance = try #require(store.vehicle(car.id)?.info?.insuranceCard?.front)
+    store.setCardPhoto(jpeg, vehicleID: car.id, card: .insurance, side: .front)   // replace
+    await store.flush()
+    #expect(try photoFiles().count == 4)
+
+    let reopened = LogStore()
+    await reopened.open(root: dir)
+    let z = try #require(reopened.driver(zoe.id))
+    #expect(z.licensePhotos?.all.count == 2)
+    #expect(z.licenseRegion == "NJ")
+    let info = try #require(reopened.vehicle(car.id)?.info)
+    #expect(info.insuranceCard?.front != nil && info.insuranceCard?.front != oldInsurance)
+    #expect(info.registrationCard?.front != nil && info.hasCards && !info.isEmpty)
+
+    // Clearing the only card leaves no empty info behind; deleting cleans up the pictures.
+    reopened.setCardPhoto(nil, vehicleID: car.id, card: .registration, side: .front)
+    reopened.delete(z)
+    await reopened.flush()
+    #expect(try photoFiles().count == 1)
+    reopened.delete(reopened.vehicle(car.id)!)
+    await reopened.flush()
+    #expect(try photoFiles().isEmpty)
+
+    let third = LogStore()
+    await third.open(root: dir)
+    #expect(third.drivers.map(\.name) == ["Alex Rivera"])
+}
+
+@Test func driverFilesMissingNewFieldsStillLoad() throws {
+    let json = #"{"id":"11111111-2222-3333-4444-555555555555","name":"Sam"}"#
+    let d = JSONDecoder()
+    d.dateDecodingStrategy = .iso8601
+    let driver = try d.decode(Driver.self, from: Data(json.utf8))
+    #expect(driver.name == "Sam" && driver.notes.isEmpty && driver.licensePhotos == nil)
+}

@@ -10,8 +10,10 @@
 		19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05933928E604411BDEF328E2 /* FuelLogApp.swift */; };
 		21DA13301FDC7CBF20402CDB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */; };
 		412CBA2EEADAB23856FD0025 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD486631D2FD1601D2D8C547 /* HomeView.swift */; };
+		50BA90BED923D4DFCDE50804 /* Cards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46696E9867DD3D50E2604443 /* Cards.swift */; };
 		5CEB67CA2A8C0087AB579A13 /* Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97799F1ED58B61E471EF832 /* Scanning.swift */; };
 		5D4CE3A74D0C02D30F2DAC31 /* Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = A46FB3F0AA61FD2085FB4BC9 /* Events.swift */; };
+		6124A6B0486DEA0918EFA2B7 /* Drivers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28CE2CB7D6221AB53573F11C /* Drivers.swift */; };
 		652DFF0479746E6009DBC7A8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9FFDE4B10636EC29D0F85D /* Theme.swift */; };
 		7A80544238149AD303E15AE3 /* Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3525456F7517871618E33D79 /* Photos.swift */; };
 		7E20C7D9090366D59575ACDE /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F979DCF3C225A5C910BE7AD1 /* Settings.swift */; };
@@ -31,8 +33,10 @@
 		10C5DE96F458CDDB6F03C24B /* VehicleDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleDetailView.swift; sourceTree = "<group>"; };
 		2575DB878A89EEE88C28951A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		27F81ABF689E08549A8978C9 /* Forms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Forms.swift; sourceTree = "<group>"; };
+		28CE2CB7D6221AB53573F11C /* Drivers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drivers.swift; sourceTree = "<group>"; };
 		3525456F7517871618E33D79 /* Photos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Photos.swift; sourceTree = "<group>"; };
 		3FEC686D14D04131FD93E725 /* FuelLogCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FuelLogCore; path = FuelLogCore; sourceTree = SOURCE_ROOT; };
+		46696E9867DD3D50E2604443 /* Cards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cards.swift; sourceTree = "<group>"; };
 		8C9FFDE4B10636EC29D0F85D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		9788289162A9B6BFFCF69C60 /* DebugSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugSnapshot.swift; sourceTree = "<group>"; };
 		9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -79,7 +83,9 @@
 		617AD9B4A3CC789D6DA3A71E /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				46696E9867DD3D50E2604443 /* Cards.swift */,
 				2575DB878A89EEE88C28951A /* ContentView.swift */,
+				28CE2CB7D6221AB53573F11C /* Drivers.swift */,
 				A46FB3F0AA61FD2085FB4BC9 /* Events.swift */,
 				27F81ABF689E08549A8978C9 /* Forms.swift */,
 				AD486631D2FD1601D2D8C547 /* HomeView.swift */,
@@ -186,8 +192,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				50BA90BED923D4DFCDE50804 /* Cards.swift in Sources */,
 				952F3DC0CD713794907B8608 /* ContentView.swift in Sources */,
 				EAF7CB3E0069F026F68CA512 /* DebugSnapshot.swift in Sources */,
+				6124A6B0486DEA0918EFA2B7 /* Drivers.swift in Sources */,
 				5D4CE3A74D0C02D30F2DAC31 /* Events.swift in Sources */,
 				D419E3B0604EAE56B187A20F /* Forms.swift in Sources */,
 				19BEEE7C93FB7F0117F5DDAC /* FuelLogApp.swift in Sources */,

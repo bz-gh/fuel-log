@@ -304,7 +304,11 @@ struct VehicleForm: View {
     private func save() {
         vehicle.name = vehicle.name.trimmingCharacters(in: .whitespaces)
         vehicle.vin = cleanVIN.isEmpty ? nil : cleanVIN
-        let cleanInfo = info.cleaned()
+        var cleanInfo = info.cleaned()
+        // Card pictures are changed on the vehicle's page, not here, so keep whatever is saved.
+        let saved = store.vehicle(vehicle.id)?.info
+        cleanInfo.insuranceCard = saved?.insuranceCard
+        cleanInfo.registrationCard = saved?.registrationCard
         vehicle.info = cleanInfo.isEmpty ? nil : cleanInfo
         store.save(vehicle)
         if let newPhoto {

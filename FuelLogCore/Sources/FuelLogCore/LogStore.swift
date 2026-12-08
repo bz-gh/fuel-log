@@ -33,6 +33,8 @@ public final class LogStore {
     public private(set) var reminders: [ServiceReminder] = []
     /// Newest first.
     public private(set) var events: [VehicleEvent] = []
+    /// Alphabetical.
+    public private(set) var drivers: [Driver] = []
     /// Goes up on every change, local or from iCloud, so the app can react (e.g. reschedule notifications).
     public private(set) var changeCount = 0
     public private(set) var location: Location = .loading
@@ -62,6 +64,7 @@ public final class LogStore {
         case photos = "Photos"
         case reminders = "Reminders"
         case events = "Events"
+        case drivers = "Drivers"
     }
 
     public init() {}
@@ -117,6 +120,10 @@ public final class LogStore {
 
     public func fuelEntries(for vehicleID: UUID) -> [FuelEntry] {
         fuelEntries.filter { $0.vehicleID == vehicleID }
+    }
+
+    public func driver(_ id: UUID?) -> Driver? {
+        drivers.first { $0.id == id }
     }
 
     public func events(for vehicleID: UUID) -> [VehicleEvent] {
@@ -193,6 +200,21 @@ public final class LogStore {
         }
     }
 
+    public func save(_ driver: Driver) {
+        var d = driver
+        d.modifiedAt = .now
+        upsert(d, into: &drivers)
+        sortAll()
+        write(d, folder: .drivers, id: d.id)
+    }
+
+    /// Deletes a driver and the pictures of their license.
+    public func delete(_ driver: Driver) {
+        for photo in driver.licensePhotos?.all ?? [] { removeFile(photoFile(photo)) }
+        drivers.removeAll { $0.id == driver.id }
+        remove(folder: .drivers, id: driver.id)
+    }
+
     public func delete(_ event: VehicleEvent) {
         events.removeAll { $0.id == event.id }
         remove(folder: .events, id: event.id)
@@ -231,6 +253,7 @@ public final class LogStore {
         for r in reminders(for: vehicle.id) { delete(r) }
         for e in events(for: vehicle.id) { delete(e) }
         if let photo = vehicle.photoID { removeFile(photoFile(photo)) }
+        for photo in vehicle.info?.cardPhotoIDs ?? [] { removeFile(photoFile(photo)) }
         vehicles.removeAll { $0.id == vehicle.id }
         remove(folder: .vehicles, id: vehicle.id)
     }
@@ -250,6 +273,42 @@ public final class LogStore {
         }
         save(v)
         if let old { removeFile(photoFile(old)) }
+    }
+
+    /// Which card on a vehicle.
+    public enum VehicleCard: Sendable { case insurance, registration }
+
+    /// Sets or clears one side of a vehicle's insurance card or registration.
+    public func setCardPhoto(_ jpeg: Data?, vehicleID: UUID, card: VehicleCard, side: CardPhotos.Side) {
+        guard var v = vehicle(vehicleID) else { return }
+        var info = v.info ?? VehicleInfo()
+        var photos = (card == .insurance ? info.insuranceCard : info.registrationCard) ?? CardPhotos()
+        photos[side] = replacePhoto(photos[side], with: jpeg)
+        if card == .insurance { info.insuranceCard = photos.isEmpty ? nil : photos }
+        else { info.registrationCard = photos.isEmpty ? nil : photos }
+        v.info = info.isEmpty ? nil : info
+        save(v)
+    }
+
+    /// Sets or clears one side of a driver's license.
+    public func setLicensePhoto(_ jpeg: Data?, driverID: UUID, side: CardPhotos.Side) {
+        guard var d = driver(driverID) else { return }
+        var photos = d.licensePhotos ?? CardPhotos()
+        photos[side] = replacePhoto(photos[side], with: jpeg)
+        d.licensePhotos = photos.isEmpty ? nil : photos
+        save(d)
+    }
+
+    /// Writes the new picture (if any) under a fresh ID, deletes the old one, and returns the new ID.
+    private func replacePhoto(_ old: UUID?, with jpeg: Data?) -> UUID? {
+        var new: UUID?
+        if let jpeg {
+            let id = UUID()
+            writeData(jpeg, to: photoFile(id))
+            new = id
+        }
+        if let old { removeFile(photoFile(old)) }
+        return new
     }
 
     /// Loads a vehicle photo scaled so its long side is at most `maxPixel`. Returns nil while
@@ -329,6 +388,7 @@ public final class LogStore {
         var services: [ServiceRecord] = []
         var reminders: [ServiceReminder] = []
         var events: [VehicleEvent] = []
+        var drivers: [Driver] = []
         var errors: [String] = []
     }
 
@@ -342,6 +402,7 @@ public final class LogStore {
         services = snapshot.services
         reminders = snapshot.reminders
         events = snapshot.events
+        drivers = snapshot.drivers
         photoRevision += 1
         changeCount += 1
         sortAll()
@@ -397,6 +458,12 @@ public final class LogStore {
                     save(keeper)
                 } else if let photo = extra.photoID {
                     removeFile(photoFile(photo))
+                }
+                if keeper.info == nil, let info = extra.info {
+                    keeper.info = info
+                    save(keeper)
+                } else {
+                    for photo in extra.info?.cardPhotoIDs ?? [] { removeFile(photoFile(photo)) }
                 }
                 vehicles.removeAll { $0.id == extra.id }
                 remove(folder: .vehicles, id: extra.id)
@@ -482,6 +549,7 @@ public final class LogStore {
         s.services = read(.service, as: ServiceRecord.self)
         s.reminders = read(.reminders, as: ServiceReminder.self)
         s.events = read(.events, as: VehicleEvent.self)
+        s.drivers = read(.drivers, as: Driver.self)
         return s
     }
 
@@ -600,6 +668,7 @@ public final class LogStore {
         fuelEntries.sort { ($0.date, $0.odometer) > ($1.date, $1.odometer) }
         services.sort { $0.date > $1.date }
         events.sort { $0.date > $1.date }
+        drivers.sort { ($0.displayName.localizedLowercase, $0.id.uuidString) < ($1.displayName.localizedLowercase, $1.id.uuidString) }
     }
 
     nonisolated private static let encoder: JSONEncoder = {
