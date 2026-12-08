@@ -186,9 +186,10 @@ public struct VehicleInfo: Codable, Hashable, Sendable {
 /// The front and back of a card (license, insurance card, registration). Each names a file in
 /// `Photos/`, like a vehicle photo.
 public struct CardPhotos: Codable, Hashable, Sendable {
-    public enum Side: String, CaseIterable, Sendable {
+    public enum Side: String, CaseIterable, Identifiable, Sendable {
         case front, back
         public var title: String { self == .front ? "Front" : "Back" }
+        public var id: String { rawValue }
     }
 
     public var front: UUID?
@@ -647,7 +648,9 @@ public struct OwnershipCost: Sendable {
             let t = e.total(until: end)
             if t > 0 { byTitle[e.category.title, default: 0] += t }
         }
-        slices = byTitle.map { Slice(title: $0.key, amount: $0.value) }.sorted { $0.amount > $1.amount }
+        // Ties broken by name, so equal amounts never swap places between redraws.
+        slices = byTitle.map { Slice(title: $0.key, amount: $0.value) }
+            .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : $0.title < $1.title }
         if let paid = bought?.amount, let got = sold?.amount { depreciation = paid - got } else { depreciation = nil }
 
         let dates = fuel.map(\.date) + services.map(\.date) + expenses.map(\.date) + [bought?.date].compactMap { $0 }

@@ -186,10 +186,6 @@ struct CardPhotoPair: View {
     }
 }
 
-extension CardPhotos.Side: Identifiable {
-    public var id: String { rawValue }
-}
-
 /// A card full size, to read it or hand the phone over. Switches between front and back.
 struct CardViewer: View {
     let title: String
