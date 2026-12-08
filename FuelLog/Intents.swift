@@ -13,10 +13,11 @@ enum AppModel {
     }
     static let requests = Requests()
 
-    /// Opens the log if the app was launched by a shortcut, and waits (briefly) for it to load.
+    /// Opens the log if the app was launched by a shortcut, and waits for it to load (the store
+    /// itself gives up waiting on iCloud after 20 seconds).
     static func ready() async -> LogStore {
         if store.location == .loading { await store.start() }
-        for _ in 0..<50 where !store.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<250 where !store.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
         return store
     }
 }
@@ -41,7 +42,8 @@ struct VehicleEntity: AppEntity {
 
 struct VehicleQuery: EntityQuery {
     func entities(for identifiers: [UUID]) async throws -> [VehicleEntity] {
-        await MainActor.run { AppModel.store.vehicles.filter { identifiers.contains($0.id) }.map(Self.entity) }
+        let store = await AppModel.ready()
+        return await MainActor.run { store.vehicles.filter { identifiers.contains($0.id) }.map(Self.entity) }
     }
 
     func suggestedEntities() async throws -> [VehicleEntity] {
@@ -62,7 +64,8 @@ struct DriverEntity: AppEntity {
 
 struct DriverQuery: EntityQuery {
     func entities(for identifiers: [UUID]) async throws -> [DriverEntity] {
-        await MainActor.run { AppModel.store.drivers.filter { identifiers.contains($0.id) }.map(Self.entity) }
+        let store = await AppModel.ready()
+        return await MainActor.run { store.drivers.filter { identifiers.contains($0.id) }.map(Self.entity) }
     }
 
     func suggestedEntities() async throws -> [DriverEntity] {

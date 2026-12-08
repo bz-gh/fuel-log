@@ -11,7 +11,8 @@ struct RecallsView: View {
 
     enum LoadState {
         case loading
-        case loaded(make: String, model: String, year: Int, [NHTSA.Recall])
+        /// `guessed`: make and model came from the car's name, not its VIN, so a miss may just be a naming mismatch.
+        case loaded(make: String, model: String, year: Int, guessed: Bool, [NHTSA.Recall])
         case failed(String)
     }
 
@@ -29,8 +30,15 @@ struct RecallsView: View {
                     } actions: {
                         Button("Try Again") { Task { await load() } }
                     }
-                case .loaded(let make, let model, let year, let recalls):
-                    if recalls.isEmpty {
+                case .loaded(let make, let model, let year, let guessed, let recalls):
+                    if recalls.isEmpty && guessed {
+                        ContentUnavailableView {
+                            Label("No Match Found", systemImage: "magnifyingglass")
+                        } description: {
+                            Text("NHTSA has nothing under \"\(make) \(model)\" for \(String(year)). That can just mean the name differs from NHTSA's. "
+                                 + "Add the VIN under Edit Vehicle for an exact match.")
+                        }
+                    } else if recalls.isEmpty {
                         ContentUnavailableView {
                             Label("No Recalls", systemImage: "checkmark.shield.fill")
                         } description: {
@@ -125,13 +133,21 @@ struct RecallsView: View {
             info.model = d.model
             year = year ?? d.year
         }
+        let guessed = info.make == nil || info.model == nil
         let words = vehicle.name.split(separator: " ", maxSplits: 1).map(String.init)
         guard let make = info.make ?? words.first, let model = info.model ?? words.dropFirst().first, let year else {
             state = .failed("Add the car's year and make & model (or its VIN) under Edit Vehicle, then check again.")
             return
         }
         do {
-            state = .loaded(make: make, model: model, year: year, try await NHTSA.recalls(make: make, model: model, year: year))
+            var found = try await NHTSA.recalls(make: make, model: model, year: year)
+            var usedModel = model
+            // "RAV4 Hybrid" → "RAV4": names often carry extra words NHTSA doesn't use.
+            if found.isEmpty, guessed, let first = model.split(separator: " ").first.map(String.init), first != model {
+                found = try await NHTSA.recalls(make: make, model: first, year: year)
+                if !found.isEmpty { usedModel = first }
+            }
+            state = .loaded(make: make, model: usedModel, year: year, guessed: guessed, found)
         } catch {
             state = .failed(error.localizedDescription)
         }

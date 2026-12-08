@@ -570,7 +570,10 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
 
     /// Every date the expense was charged, from its start up to `until` (and its end date, if any).
     public func occurrences(until: Date, calendar: Calendar = .current) -> [Date] {
-        let last = min(until, endDate ?? .distantFuture)
+        // The end date counts in full: a charge on that day (at any time) is included.
+        let endOfEndDay = endDate.flatMap { calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0)) }
+            .map { $0.addingTimeInterval(-1) }
+        let last = min(until, endOfEndDay ?? .distantFuture)
         guard date <= last else { return [] }
         guard repeats != .never else { return [date] }
         var out: [Date] = []

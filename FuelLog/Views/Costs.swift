@@ -89,7 +89,7 @@ struct CostCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, expense in
                             if index > 0 { Divider().padding(.leading, 46) }
-                            Button { onSelect(expense) } label: { ExpenseRow(expense: expense) }
+                            Button { onSelect(expense) } label: { ExpenseRow(expense: expense, until: cost.until) }
                                 .buttonStyle(.plain)
                                 .contextMenu {
                                     Button("Edit", systemImage: "pencil") { onSelect(expense) }
@@ -157,6 +157,8 @@ struct CostCard: View {
 
 struct ExpenseRow: View {
     let expense: Expense
+    /// Stop counting here (the sale date for a sold car), matching the cost card.
+    var until: Date = .now
 
     var body: some View {
         HStack(spacing: 12) {
@@ -182,7 +184,7 @@ struct ExpenseRow: View {
     private var subtitle: String {
         let start = expense.date.formatted(.dateTime.month(.abbreviated).day().year())
         guard expense.repeats != .never else { return start }
-        let so = Fmt.money(expense.total(until: .now))
+        let so = Fmt.money(expense.total(until: until))
         if let end = expense.endDate { return "\(start) – \(end.formatted(.dateTime.month(.abbreviated).year())) · \(so) total" }
         return "Since \(start) · \(so) so far"
     }

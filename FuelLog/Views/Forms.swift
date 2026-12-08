@@ -149,7 +149,7 @@ struct FillUpForm: View {
         .onAppear {
             // Whoever filled up this car last is probably filling it up again.
             if isNew, entry.driverID == nil {
-                entry.driverID = store.fuelEntries(for: entry.vehicleID).first { $0.driverID != nil }?.driverID
+                entry.driverID = store.fuelEntries(for: entry.vehicleID).first { store.driver($0.driverID) != nil }?.driverID
             }
         }
     }

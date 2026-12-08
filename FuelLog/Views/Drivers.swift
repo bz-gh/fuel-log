@@ -60,7 +60,9 @@ struct DriverPicker: View {
     var title = "Driver"
 
     var body: some View {
-        Picker(selection: $driverID) {
+        // A driver who has since been deleted reads as nobody, so the picker never holds a missing choice.
+        let selection = Binding<UUID?>(get: { store.driver(driverID) == nil ? nil : driverID }, set: { driverID = $0 })
+        Picker(selection: selection) {
             Text("—").tag(UUID?.none)
             ForEach(store.drivers) { Text($0.displayName).tag(UUID?.some($0.id)) }
         } label: {

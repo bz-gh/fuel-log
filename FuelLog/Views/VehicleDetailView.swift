@@ -14,7 +14,8 @@ struct VehicleDetailView: View {
     @State private var checkingRecalls = false
     /// Width of the page itself: on an open iPhone Duo or a narrow iPad window the detail column
     /// can be regular size class yet too narrow for two cards side by side.
-    @State private var pageWidth: CGFloat = 0
+    /// Nil until measured; until then assume a regular-width page has room, so iPad and Mac don't jump.
+    @State private var pageWidth: CGFloat?
     @State private var selecting = false
     @State private var pickedFuel: Set<UUID> = []
     @State private var pickedService: Set<UUID> = []
@@ -40,7 +41,7 @@ struct VehicleDetailView: View {
                 if !selecting {
                 HeroCard(vehicle: vehicle, summary: summary, tint: tint)
 
-                if isWide && pageWidth >= 620 {
+                if isWide && (pageWidth ?? 1000) >= 620 {
                     HStack(alignment: .top, spacing: 16) {
                         DashboardCard(summary: summary).frame(maxHeight: .infinity, alignment: .top)
                         RangeCard(summary: summary, entries: entries).frame(maxHeight: .infinity, alignment: .top)

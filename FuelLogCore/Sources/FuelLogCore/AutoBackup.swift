@@ -43,13 +43,15 @@ public enum AutoBackup {
         let url = folder.appending(path: name(for: now)).appendingPathExtension(fileExtension)
         guard !FileManager.default.fileExists(atPath: url.path) else { return nil }
         let (data, _) = await store.makeBackup()
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-        } catch {
-            return nil
-        }
-        for old in list(in: folder).dropFirst(keep) { try? FileManager.default.removeItem(at: old.url) }
-        return url
+        return await Task.detached(priority: .utility) { () -> URL? in
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try data.write(to: url, options: [.atomic, .completeFileProtection])
+            } catch {
+                return nil
+            }
+            for old in list(in: folder).dropFirst(keep) { try? FileManager.default.removeItem(at: old.url) }
+            return url
+        }.value
     }
 }

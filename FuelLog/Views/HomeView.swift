@@ -194,8 +194,15 @@ struct YearCard: View {
     @Environment(LogStore.self) private var store
     /// The card's own width, so the four figures share one row only when they have room
     /// (a narrow detail column, like the iPhone Duo's beside the sidebar, keeps two rows).
-    @State private var width: CGFloat = 0
-    private var columns: Int { width >= 560 ? 4 : 2 }
+    @State private var width: CGFloat?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Before the first measurement, guess from the size class so the card doesn't jump.
+    private var guessedWidth: CGFloat { sizeClass == .regular ? 1000 : 0 }
+    #else
+    private let guessedWidth: CGFloat = 1000
+    #endif
+    private var columns: Int { (width ?? guessedWidth) >= 560 ? 4 : 2 }
 
     var body: some View {
         let cal = Calendar.current

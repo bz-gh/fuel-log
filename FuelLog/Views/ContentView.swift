@@ -189,6 +189,12 @@ struct ContentView: View {
                 await AutoBackup.runIfDue(store)
             }
         }
+        #if os(macOS)
+        // The Mac doesn't move apps to the background when you switch away, so lock on leaving.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            PrivacyLock.shared.lock()
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { PrivacyLock.shared.lock() }
             guard phase == .active, store.isLoaded, UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true else { return }

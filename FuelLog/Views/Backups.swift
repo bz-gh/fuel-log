@@ -63,6 +63,12 @@ final class RestoreFlow {
 
     func restore(_ p: Pending, into store: LogStore) {
         pending = nil
+        // Until the log has arrived, every record would look missing and older copies would
+        // overwrite newer ones.
+        guard store.isLoaded else {
+            message = Message(title: "Still Loading", text: "Your log is still loading from iCloud. Try again once your vehicles appear.")
+            return
+        }
         do {
             let s = try store.restore(p.data)
             var lines: [String] = []
@@ -187,6 +193,7 @@ struct DeviceBackupsView: View {
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Share")
                             Button("Restore") { flow.prepare(entry.url) }
+                                .disabled(!store.isLoaded)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                         }

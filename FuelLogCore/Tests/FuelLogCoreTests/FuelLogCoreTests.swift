@@ -683,3 +683,12 @@ private func tinyJPEG() throws -> Data {
     #expect(feb10.month == 2 && feb10.day == 10)
     #expect(NHTSA.isPlausibleVIN("1FTFW1E50PFA12345") && !NHTSA.isPlausibleVIN("1FTFW1E50PFA1234O"))
 }
+
+@Test func expenseEndDateCountsItsOwnDay() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    let start = cal.date(from: DateComponents(year: 2026, month: 1, day: 15, hour: 14))!
+    let end = cal.date(from: DateComponents(year: 2026, month: 3, day: 15))!   // midnight, as the form sets it
+    let e = Expense(vehicleID: UUID(), date: start, category: .insurance, amount: 100, repeats: .monthly, endDate: end)
+    #expect(e.occurrences(until: .now, calendar: cal).count == 3)
+}

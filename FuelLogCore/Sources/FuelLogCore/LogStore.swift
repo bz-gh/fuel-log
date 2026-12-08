@@ -72,9 +72,19 @@ public final class LogStore {
 
     public init() {}
 
-    /// Finds iCloud Drive (or local storage) and loads the log.
+    @ObservationIgnored private var startTask: Task<Void, Never>?
+
+    /// Finds iCloud Drive (or local storage) and loads the log. Safe to call more than once
+    /// (the app and a Siri shortcut both may): later calls wait for the first.
     public func start(useICloud: Bool = true) async {
+        if let startTask { return await startTask.value }
         guard location == .loading else { return }
+        let task = Task { await performStart(useICloud: useICloud) }
+        startTask = task
+        await task.value
+    }
+
+    private func performStart(useICloud: Bool) async {
         let (url, loc) = await Task.detached { () -> (URL, Location) in
             let fm = FileManager.default
             // Ask for the container named in Info.plist rather than "any", so a build without
@@ -416,7 +426,9 @@ public final class LogStore {
             }
         }
         backup.photos = photos
-        let data = (try? Self.encoder.encode(backup)) ?? Data()
+        // Photos make this large; encode off the main thread.
+        let frozen = backup
+        let data = await Task.detached(priority: .utility) { (try? Self.encoder.encode(frozen)) ?? Data() }.value
         return (data, missing)
     }
 
