@@ -32,6 +32,8 @@ struct FuelLogApp: App {
                     let env = ProcessInfo.processInfo.environment
                     if let root = env["FUELLOG_ROOT"] {
                         await store.open(root: URL(fileURLWithPath: root))
+                    } else if let demo = DemoMode.folder {
+                        await store.open(root: demo)
                     } else {
                         await store.start(useICloud: env["FUELLOG_LOCAL"] == nil)
                     }
@@ -112,3 +114,17 @@ extension View {
         #endif
     }
 }
+
+#if DEBUG
+/// Debug-only: a "use-demo" file next to a "demo" folder in Documents makes every launch, even
+/// from the home screen, open the sample garage instead of your iCloud log, for App Review
+/// screen recordings. Delete the file (or install a release build) to go back.
+enum DemoMode {
+    static let folder: URL? = {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        let demo = docs.appendingPathComponent("demo")
+        return FileManager.default.fileExists(atPath: docs.appendingPathComponent("use-demo").path)
+            && FileManager.default.fileExists(atPath: demo.path) ? demo : nil
+    }()
+}
+#endif

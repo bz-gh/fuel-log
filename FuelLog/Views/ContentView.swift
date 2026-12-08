@@ -205,7 +205,7 @@ struct ContentView: View {
         #endif
         .task(id: store.isLoaded) {
             // The first launch each day saves a copy of the log as it was, before anything is changed.
-            if store.isLoaded, UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true {
+            if store.isLoaded, autoBackupOn {
                 await AutoBackup.runIfDue(store)
             }
         }
@@ -217,7 +217,7 @@ struct ContentView: View {
         #endif
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { PrivacyLock.shared.lock() }
-            guard phase == .active, store.isLoaded, UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true else { return }
+            guard phase == .active, store.isLoaded, autoBackupOn else { return }
             Task { await AutoBackup.runIfDue(store) }
         }
         .task(id: store.changeCount) {
@@ -267,6 +267,14 @@ struct ContentView: View {
     }
 
     private func addVehicle() { newVehicle = Vehicle(name: "") }
+
+    /// Daily backups are on unless turned off, and never for the debug sample garage.
+    private var autoBackupOn: Bool {
+        #if DEBUG
+        if DemoMode.folder != nil || ProcessInfo.processInfo.environment["FUELLOG_ROOT"] != nil { return false }
+        #endif
+        return UserDefaults.standard.object(forKey: "autoBackup") as? Bool ?? true
+    }
 
     /// Debug-only: FUELLOG_SCREENSHOTS=1 for App Store screenshot runs.
     static var screenshotMode: Bool {
