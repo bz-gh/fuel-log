@@ -47,6 +47,8 @@ struct HomeView: View {
 
                 SpendCard()
 
+                StationsCard()
+
                 let recent = recentActivity
                 if !recent.isEmpty {
                     sectionTitle("Recent Activity")
@@ -553,12 +555,16 @@ struct ActivityRow: View {
     var body: some View {
         let color = Theme.color(for: item.vehicle)
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(Theme.panel(item.vehicle.status == .sold ? .gray : color),
-                            in: .rect(cornerRadius: 10, style: .continuous))
+            if case .fuel(let e) = item.kind, !e.station.isEmpty {
+                StationBadge(name: e.station, size: 36, square: true)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.panel(item.vehicle.status == .sold ? .gray : color),
+                                in: .rect(cornerRadius: 10, style: .continuous))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
                 Text("\(item.label) · \(when)")

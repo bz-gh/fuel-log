@@ -9,6 +9,7 @@ struct FillUpForm: View {
     @State private var gallons: Double?
     /// What the last scan filled in, shown under the scan buttons.
     @State private var scanned: PumpReading?
+    @State private var choosingStation = false
     let isNew: Bool
 
     init(entry: FuelEntry, isNew: Bool) {
@@ -113,7 +114,23 @@ struct FillUpForm: View {
                         Text("—").tag(Int?.none)
                         ForEach([87, 89, 91, 93], id: \.self) { Text("\($0)").tag(Int?.some($0)) }
                     } label: { Label("Octane", systemImage: "flame") }
-                    LabeledContent { TextField("Station", text: $entry.station, prompt: Text("Shell, Costco…")).multilineTextAlignment(.trailing).labelsHidden() } label: { Label("Station", systemImage: "mappin.and.ellipse") }
+                    Button { choosingStation = true } label: {
+                        LabeledContent {
+                            HStack(spacing: 8) {
+                                if entry.station.isEmpty {
+                                    Text("Choose").foregroundStyle(.tint)
+                                } else {
+                                    StationBadge(name: entry.station, size: 24)
+                                    Text(entry.station).foregroundStyle(.primary)
+                                }
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                        } label: {
+                            Label("Station", systemImage: "mappin.and.ellipse").foregroundStyle(.primary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                     LabeledContent { TextField("Payment", text: $entry.paymentType, prompt: Text("Visa")).multilineTextAlignment(.trailing).labelsHidden() } label: { Label("Payment", systemImage: "wallet.bifold") }
                     TextField("Notes", text: $entry.notes, axis: .vertical)
                 }
@@ -146,6 +163,7 @@ struct FillUpForm: View {
         }
         .tint(tint)
         .sheetFrame()
+        .sheet(isPresented: $choosingStation) { StationPicker(station: $entry.station).tint(tint) }
         .onAppear {
             // Whoever filled up this car last is probably filling it up again.
             if isNew, entry.driverID == nil {

@@ -39,6 +39,7 @@ struct ContentView: View {
     var body: some View {
         // Before any child view draws, so every car gets its own colour everywhere.
         let _ = Theme.assignColors(store.vehicles, firstLogged: firstLogged)
+        let _ = StationStyle.assignColors(store.fuelEntries)
         NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
             List(selection: $selection) {
                 if !store.vehicles.isEmpty && !selecting {

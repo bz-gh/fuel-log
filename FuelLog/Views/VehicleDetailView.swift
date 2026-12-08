@@ -666,6 +666,7 @@ struct FillUpRow: View {
                     Text(entry.station.isEmpty ? "\(Fmt.miles(entry.odometer)) mi" : entry.station)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
+                    if !entry.station.isEmpty { StationBadge(name: entry.station, size: 20) }
                     if let driver = store.driver(entry.driverID) { DriverAvatar(driver: driver, size: 18) }
                     if entry.fill == .partial { Pill("Partial") }
                     if entry.missedPrevious { Pill("Missed prev", tint: .orange) }

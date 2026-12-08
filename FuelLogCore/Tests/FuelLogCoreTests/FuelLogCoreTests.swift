@@ -692,3 +692,39 @@ private func tinyJPEG() throws -> Data {
     let e = Expense(vehicleID: UUID(), date: start, category: .insurance, amount: 100, repeats: .monthly, endDate: end)
     #expect(e.occurrences(until: .now, calendar: cal).count == 3)
 }
+
+@Test func stationStatsGroupAndRank() {
+    let car = UUID()
+    let d = { (day: Int) in Date(timeIntervalSince1970: 1_800_000_000 + Double(day) * 86_400) }
+    let entries = [
+        FuelEntry(vehicleID: car, date: d(1), gallons: 10, totalCost: 30, station: "Costco"),
+        FuelEntry(vehicleID: car, date: d(2), gallons: 20, totalCost: 62, station: "costco "),
+        FuelEntry(vehicleID: car, date: d(3), gallons: 10, totalCost: 35, station: "Shell"),
+        FuelEntry(vehicleID: car, date: d(4), gallons: 5, station: "COSTCO"),
+        FuelEntry(vehicleID: car, date: d(5), gallons: 8, totalCost: 28, station: ""),
+    ]
+    let stats = StationStat.from(entries)
+    #expect(stats.map(\.name) == ["Costco", "Shell"])
+    #expect(stats[0].fillUps == 3)
+    #expect(abs((stats[0].averagePrice ?? 0) - 92.0 / 30.0) < 0.0001)   // unpriced fill-up left out
+    #expect(stats[1].averagePrice == 3.5)
+    #expect(abs((StationStat.overallAveragePrice(entries) ?? 0) - 155.0 / 48.0) < 0.0001)
+    #expect(StationStat.initials("BP") == "BP")
+    #expect(StationStat.initials("Circle K") == "CK")
+    #expect(StationStat.initials("Costco") == "C")
+    #expect(StationStat.initials("76") == "76")
+    #expect(StationStat.initials("Love's Travel Stop") == "LT")
+    #expect(StationStat.initials("") == "?")
+}
+
+@Test func mapPlacesGetShortStationNames() {
+    let yours = ["Costco", "Shell"]
+    #expect(StationStat.shortName(forPlace: "Costco Gasoline", yours: yours) == "Costco")
+    #expect(StationStat.shortName(forPlace: "Fowler\u{2019}s Gulf: Auto Repair and Fuel", yours: yours) == "Gulf")
+    #expect(StationStat.shortName(forPlace: "ExxonMobil", yours: yours) == "ExxonMobil")
+    #expect(StationStat.shortName(forPlace: "Phillips 66 - Route 1", yours: yours) == "Phillips 66")
+    #expect(StationStat.shortName(forPlace: "Love's Travel Stop", yours: yours) == "Love's")
+    #expect(StationStat.shortName(forPlace: "Joe's Fuel - Main St", yours: yours) == "Joe's Fuel")
+    #expect(StationStat.shortName(forPlace: "Shellbrook Market", yours: yours) == "Shellbrook Market")  // whole words only
+    #expect(StationStat.shortName(forPlace: "Princeton U-Save Auto Rentals") == "Princeton U-Save Auto Rentals")
+}

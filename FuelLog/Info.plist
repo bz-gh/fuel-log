@@ -14,6 +14,8 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSCameraUsageDescription</key><string>Tankful reads gallons, price and total from the pump display or your receipt, and scans driver's licenses and insurance cards. Pump and receipt images are read on this device and never stored; card scans are saved only to your own iCloud Drive.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Tankful uses your location once, when you tap Find Stations Near Me, to list gas stations around you from Apple Maps. It isn't stored or tracked.</string>
+	<key>NSLocationUsageDescription</key><string>Tankful uses your location once, when you click Find Stations Near Me, to list gas stations around you from Apple Maps. It isn't stored or tracked.</string>
 	<key>NSFaceIDUsageDescription</key><string>Tankful can ask for Face ID before showing drivers' license details and pictures of your cards.</string>
 	<key>UILaunchScreen</key><dict/>
 	<key>UTExportedTypeDeclarations</key>
