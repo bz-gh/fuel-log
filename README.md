@@ -1,8 +1,12 @@
-# Fuel Log
+# Tankful
 
-A fuel log for iPhone, iPad and Mac that replaces GasBuddy/Fuelly. It tracks
-owned, rental and sold cars, and compares each car's trip-computer MPG with the
-real miles ÷ gallons figure.
+Tankful (code name Fuel Log, so the project, target and bundle ID still say FuelLog) is a
+fuel log and car toolbox for iPhone, iPad, Mac and iPhone Duo. It tracks owned, rental and sold
+cars, compares each car's trip-computer MPG with the real miles ÷ gallons figure, and keeps
+service, reminders, costs, events, stations, drivers' licenses, insurance and registration
+cards, VIN details and recalls.
+
+**App Store release status and how to ship a build: [`AppStore/RELEASE.md`](AppStore/RELEASE.md).**
 
 ## Layout
 
@@ -33,26 +37,14 @@ device and says so at the bottom of the sidebar.
 
 ## Releasing to the App Store
 
-Already in the project:
-
-- Light, dark and tinted iOS app icons, and a Mac icon in the standard rounded shape.
-- `FuelLog/PrivacyInfo.xcprivacy`: no tracking, no data collected; declares UserDefaults
-  (appearance setting) and file timestamps (iCloud conflict resolution).
-- `ITSAppUsesNonExemptEncryption = NO` in Info.plist, so no export-compliance questions.
-- iPhone, iPad (all orientations, multitasking) and Mac; Mac category Utilities.
-- Version 1.0 (1): `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml`.
-
-Listing text, review notes and privacy answers: `AppStore/Listing.md`. Privacy policy,
+See [`AppStore/RELEASE.md`](AppStore/RELEASE.md) for the current review status, App Store Connect
+details, the archive and upload commands, and how to record App Review walkthroughs. Listing text:
+`AppStore/Listing.md`. Screenshots and how to regenerate them: `AppStore/README.md`. Privacy,
 support and landing pages for GitHub Pages: `docs/`.
 
-Still needed, outside the code:
-
-1. A team, bundle ID and iCloud container (next section), then run on real devices with
-   iCloud on and check that a fill-up on one shows up on another.
-2. In App Store Connect: the app record, a privacy policy URL (Fuel Log collects nothing,
-   so "Data Not Collected" in the privacy questionnaire), a support URL, description,
-   keywords, age rating, and screenshots (6.9" iPhone, 13" iPad, Mac).
-3. Archive with Product › Archive for "Any iOS Device" and for "My Mac", and upload.
+Already in the project: light, dark and tinted icons; `PrivacyInfo.xcprivacy` (no tracking, no
+data collected); `ITSAppUsesNonExemptEncryption = NO`; iPhone, iPad (all orientations) and Mac.
+Version numbers are `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml`.
 
 ## Identifiers
 
