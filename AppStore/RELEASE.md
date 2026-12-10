@@ -25,6 +25,9 @@ Left to do for the Mac:
    Information › Attachment, with the same Notes as iOS.
 3. Submit the Mac version.
 
+Since build 3, on `main` for the next build: the fill-up form works out the third of gallons,
+price and total; home screen quick actions to log a fill-up per car.
+
 ## App Store Connect
 
 - App: **Tankful: MPG & Car Toolbox**, Apple ID `6843880877`, bundle ID `com.brianzandy.FuelLog`

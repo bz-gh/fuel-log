@@ -1,6 +1,16 @@
 import SwiftUI
 import FuelLogCore
 
+extension FuelEntry {
+    /// A new fill-up for this car, with the price, octane and payment from its last one.
+    @MainActor static func next(for vehicle: Vehicle, in store: LogStore) -> FuelEntry {
+        let last = store.fuelEntries(for: vehicle.id).first
+        return FuelEntry(vehicleID: vehicle.id, odometer: last?.odometer ?? 0,
+                         pricePerGallon: last?.pricePerGallon, octane: last?.octane,
+                         paymentType: last?.paymentType ?? "")
+    }
+}
+
 struct FillUpForm: View {
     @Environment(LogStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -10,12 +20,17 @@ struct FillUpForm: View {
     /// What the last scan filled in, shown under the scan buttons.
     @State private var scanned: PumpReading?
     @State private var choosingStation = false
+    /// Gallons, price and total the user typed, oldest first; the third is worked out from the
+    /// latest two. A price carried over from the last fill-up doesn't count as typed.
+    @State private var typed: [PumpMath.Field]
     let isNew: Bool
 
     init(entry: FuelEntry, isNew: Bool) {
         _entry = State(initialValue: entry)
         _odometer = State(initialValue: isNew ? nil : entry.odometer)
         _gallons = State(initialValue: isNew ? nil : entry.gallons)
+        // Editing: changing gallons or the total works out the price again.
+        _typed = State(initialValue: isNew ? [] : [.price, .gallons, .total])
         self.isNew = isNew
     }
 
@@ -38,6 +53,40 @@ struct FillUpForm: View {
         return Economy.tanks(others + [draft])[entry.id]
     }
 
+    private func pumpValue(_ field: PumpMath.Field) -> Double? {
+        switch field {
+        case .gallons: gallons
+        case .price: entry.pricePerGallon
+        case .total: entry.totalCost
+        }
+    }
+
+    private func setPumpValue(_ field: PumpMath.Field, _ value: Double?) {
+        switch field {
+        case .gallons: gallons = value
+        case .price: entry.pricePerGallon = value
+        case .total: entry.totalCost = value
+        }
+    }
+
+    /// A typed gallons, price or total; once two are typed, fills in the third.
+    private func pumpBinding(_ field: PumpMath.Field) -> Binding<Double?> {
+        Binding {
+            pumpValue(field)
+        } set: { new in
+            // The field echoing back a value we set isn't typing.
+            guard new != pumpValue(field) else { return }
+            setPumpValue(field, new)
+            typed.removeAll { $0 == field }
+            if new != nil { typed.append(field) }
+            if let solved = PumpMath.solve(gallons: gallons, price: entry.pricePerGallon,
+                                           total: entry.totalCost, typed: typed) {
+                typed.removeAll { $0 == solved.field }
+                setPumpValue(solved.field, solved.value)
+            }
+        }
+    }
+
     private var isValid: Bool { (odometer ?? 0) > 0 && (gallons ?? 0) > 0 }
 
     private var tint: Color { store.vehicle(entry.vehicleID).map(Theme.color(for:)) ?? Theme.accent }
@@ -57,6 +106,7 @@ struct FillUpForm: View {
                             gallons = reading.gallons
                             entry.pricePerGallon = reading.pricePerGallon
                             entry.totalCost = reading.total
+                            typed = [.price, .gallons, .total]
                             scanned = reading
                         }
                     }
@@ -75,11 +125,11 @@ struct FillUpForm: View {
                     NumberField("Odometer", symbol: "road.lanes", value: $odometer, format: .number,
                                 prompt: Text(lastOdometer.map { "Last \(Fmt.miles($0))" } ?? "Miles"))
                         .decimalKeyboard()
-                    NumberField("Gallons", symbol: "drop.fill", value: $gallons, format: .number, prompt: Text("0.000"))
+                    NumberField("Gallons", symbol: "drop.fill", value: pumpBinding(.gallons), format: .number, prompt: Text("0.000"))
                         .decimalKeyboard()
-                    NumberField("Price / gal", symbol: "dollarsign.circle", value: $entry.pricePerGallon, format: .number, prompt: Text("0.000"))
+                    NumberField("Price / gal", symbol: "dollarsign.circle", value: pumpBinding(.price), format: .number, prompt: Text("0.000"))
                         .decimalKeyboard()
-                    NumberField("Total", symbol: "creditcard", value: $entry.totalCost, format: .number,
+                    NumberField("Total", symbol: "creditcard", value: pumpBinding(.total), format: .number,
                                 prompt: Text(draft.cost.map { Fmt.money($0) } ?? "$0.00"))
                         .decimalKeyboard()
                     if !store.drivers.isEmpty {

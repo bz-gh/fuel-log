@@ -728,3 +728,25 @@ private func tinyJPEG() throws -> Data {
     #expect(StationStat.shortName(forPlace: "Shellbrook Market", yours: yours) == "Shellbrook Market")  // whole words only
     #expect(StationStat.shortName(forPlace: "Princeton U-Save Auto Rentals") == "Princeton U-Save Auto Rentals")
 }
+
+@Test func pumpMathFillsInTheThird() {
+    // Gallons and total typed, price carried over from the last fill-up: the price is replaced.
+    let price = PumpMath.solve(gallons: 12.5, price: 2.79, total: 41.25, typed: [.gallons, .total])
+    #expect(price?.field == .price && price?.value == 3.3)
+    // Gallons and price typed: the total, to the cent.
+    let total = PumpMath.solve(gallons: 10.123, price: 3.459, total: nil, typed: [.gallons, .price])
+    #expect(total?.field == .total && total?.value == 35.02)
+    // Price and total typed: gallons, to 3 places.
+    let gallons = PumpMath.solve(gallons: nil, price: 3.299, total: 40, typed: [.price, .total])
+    #expect(gallons?.field == .gallons && gallons?.value == 12.125)
+    // All three typed: the oldest is the one worked out again.
+    let again = PumpMath.solve(gallons: 10, price: 3, total: 40, typed: [.price, .gallons, .total])
+    #expect(again?.field == .price && again?.value == 4)
+    // A field typed twice counts once, at its latest place.
+    let twice = PumpMath.solve(gallons: 10, price: 3, total: 40, typed: [.gallons, .total, .gallons])
+    #expect(twice?.field == .price)
+    // One typed, or a typed field since cleared: nothing to work out.
+    #expect(PumpMath.solve(gallons: 10, price: 2.79, total: nil, typed: [.gallons]) == nil)
+    #expect(PumpMath.solve(gallons: 10, price: 2.79, total: nil, typed: [.total, .gallons]) == nil)
+    #expect(PumpMath.solve(gallons: 0, price: nil, total: 40, typed: [.gallons, .total]) == nil)
+}

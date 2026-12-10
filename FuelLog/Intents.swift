@@ -10,6 +10,8 @@ enum AppModel {
     /// What a shortcut asked to show; ContentView presents it.
     @Observable final class Requests {
         var card: CardRequest?
+        /// A car to log a fill-up for, from a home screen quick action.
+        var fillUp: UUID?
     }
     static let requests = Requests()
 

@@ -29,6 +29,8 @@ struct ContentView: View {
     @State private var picked: Set<UUID> = []
     @State private var confirmingDelete = false
     @State private var requests = AppModel.requests
+    /// A fill-up started from a home screen quick action.
+    @State private var quickFill: FuelEntry?
     /// On iPhone, cars opened from Home are pushed on top of it, so Back returns to Home.
     @State private var homePath: [UUID] = []
 
@@ -171,6 +173,18 @@ struct ContentView: View {
         .onChange(of: store.vehicles.map(\.name) + store.drivers.map(\.displayName)) { _, _ in
             FuelLogShortcuts.updateAppShortcutParameters()
         }
+        .sheet(item: $quickFill) { entry in
+            FillUpForm(entry: entry, isNew: true)
+                .tint(store.vehicle(entry.vehicleID).map(Theme.color(for:)) ?? Theme.accent)
+        }
+        // Wait for the log to load when the quick action launched the app.
+        .onChange(of: requests.fillUp) { _, _ in startQuickFill() }
+        .onChange(of: store.isLoaded) { _, _ in startQuickFill() }
+        #if os(iOS)
+        .onChange(of: quickActionKey, initial: true) { _, _ in
+            if store.isLoaded { QuickActions.update(store) }
+        }
+        #endif
         .dataTransfer(importing: $importing, exporting: $exporting)
         .onChange(of: commands.request) { _, request in
             switch request?.kind {
@@ -267,6 +281,22 @@ struct ContentView: View {
     }
 
     private func addVehicle() { newVehicle = Vehicle(name: "") }
+
+    private func startQuickFill() {
+        guard store.isLoaded, let id = requests.fillUp else { return }
+        requests.fillUp = nil
+        guard let vehicle = store.vehicle(id) else { return }
+        // Close Settings or the like first; only one sheet can show at a time.
+        showingSettings = false
+        newVehicle = nil
+        quickFill = .next(for: vehicle, in: store)
+    }
+
+    /// Changes whenever the quick actions' cars, names or order might.
+    private var quickActionKey: [String] {
+        [String(store.isLoaded), String(store.fuelEntries.count)]
+            + store.vehicles.map { "\($0.id)|\($0.displayName)|\($0.status)" }
+    }
 
     /// Daily backups are on unless turned off, and never for the debug sample garage.
     private var autoBackupOn: Bool {

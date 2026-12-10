@@ -140,10 +140,7 @@ struct HomeView: View {
     }
 
     private func startFillUp(for vehicle: Vehicle) {
-        let last = store.fuelEntries(for: vehicle.id).first
-        logging = FuelEntry(vehicleID: vehicle.id, odometer: last?.odometer ?? 0,
-                            pricePerGallon: last?.pricePerGallon, octane: last?.octane,
-                            paymentType: last?.paymentType ?? "")
+        logging = .next(for: vehicle, in: store)
     }
 
     private func sectionTitle(_ text: String) -> some View {

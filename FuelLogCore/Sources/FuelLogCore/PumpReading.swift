@@ -429,3 +429,36 @@ public enum PumpParser {
         return String(chars)
     }
 }
+
+/// Gallons × price = total. When two of them were typed in, works out the third.
+public enum PumpMath {
+    public enum Field: Sendable, Hashable { case gallons, price, total }
+
+    /// `typed` lists the fields the user filled in themselves, oldest first; a field they changed
+    /// again moves to the end. The two most recent decide the third, so whichever one the user
+    /// typed longest ago (or never typed, like a price carried over from the last fill-up) is the
+    /// one replaced. Gallons and price come back to 3 places, the total to the cent.
+    public static func solve(gallons: Double?, price: Double?, total: Double?,
+                             typed: [Field]) -> (field: Field, value: Double)? {
+        let value: [Field: Double?] = [.gallons: gallons, .price: price, .total: total]
+        var recent: [Field] = []
+        for f in typed.reversed() where !recent.contains(f) {
+            guard let v = value[f] ?? nil, v > 0 else { continue }
+            recent.append(f)
+            if recent.count == 2 { break }
+        }
+        guard recent.count == 2 else { return nil }
+        func r3(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
+        let known = Set(recent)
+        if !known.contains(.total), let g = gallons, let p = price {
+            return (.total, (g * p * 100).rounded() / 100)
+        }
+        if !known.contains(.price), let g = gallons, let t = total {
+            return (.price, r3(t / g))
+        }
+        if !known.contains(.gallons), let p = price, let t = total {
+            return (.gallons, r3(t / p))
+        }
+        return nil
+    }
+}

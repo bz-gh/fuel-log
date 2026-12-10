@@ -6,6 +6,9 @@ struct FuelLogApp: App {
     @State private var store = AppModel.store
     @State private var commands = AppCommands()
     @AppStorage("appearance") private var appearance = Appearance.system
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(QuickActionAppDelegate.self) private var appDelegate
+    #endif
 
     var body: some Scene {
         mainWindow

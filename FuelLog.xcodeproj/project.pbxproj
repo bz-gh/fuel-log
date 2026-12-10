@@ -12,6 +12,7 @@
 		21DA13301FDC7CBF20402CDB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */; };
 		412CBA2EEADAB23856FD0025 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD486631D2FD1601D2D8C547 /* HomeView.swift */; };
 		49DBB235ACBFA7D66F31C836 /* PrivacyLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B282CA883830B60A70C8A16 /* PrivacyLock.swift */; };
+		4D6170B24DA19FB7AE844EA9 /* QuickActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07476649F40F30D7CE55036 /* QuickActions.swift */; };
 		50BA90BED923D4DFCDE50804 /* Cards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46696E9867DD3D50E2604443 /* Cards.swift */; };
 		5CEB67CA2A8C0087AB579A13 /* Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97799F1ED58B61E471EF832 /* Scanning.swift */; };
 		5D4CE3A74D0C02D30F2DAC31 /* Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = A46FB3F0AA61FD2085FB4BC9 /* Events.swift */; };
@@ -52,6 +53,7 @@
 		8C9FFDE4B10636EC29D0F85D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		9788289162A9B6BFFCF69C60 /* DebugSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugSnapshot.swift; sourceTree = "<group>"; };
 		9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A07476649F40F30D7CE55036 /* QuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActions.swift; sourceTree = "<group>"; };
 		A46FB3F0AA61FD2085FB4BC9 /* Events.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Events.swift; sourceTree = "<group>"; };
 		AD486631D2FD1601D2D8C547 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		D12F6C482C6A1055407C6352 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
@@ -90,6 +92,7 @@
 				05933928E604411BDEF328E2 /* FuelLogApp.swift */,
 				D12F6C482C6A1055407C6352 /* Intents.swift */,
 				9D803D6E9E7E09A20338AB34 /* PrivacyInfo.xcprivacy */,
+				A07476649F40F30D7CE55036 /* QuickActions.swift */,
 				617AD9B4A3CC789D6DA3A71E /* Views */,
 			);
 			path = FuelLog;
@@ -227,6 +230,7 @@
 				A1FF72EBEA10C7E729F10610 /* Intents.swift in Sources */,
 				7A80544238149AD303E15AE3 /* Photos.swift in Sources */,
 				49DBB235ACBFA7D66F31C836 /* PrivacyLock.swift in Sources */,
+				4D6170B24DA19FB7AE844EA9 /* QuickActions.swift in Sources */,
 				E569AFB695D6841940D36483 /* Recalls.swift in Sources */,
 				F865B4B959D32087CBD3BEA4 /* Reminders.swift in Sources */,
 				5CEB67CA2A8C0087AB579A13 /* Scanning.swift in Sources */,
