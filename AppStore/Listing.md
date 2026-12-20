@@ -24,7 +24,7 @@ Alternative: **Real MPG, service & car cards** (29)
 
 ## Promotional text (170 max, can be changed any time without review)
 
-> Track real MPG and everything about your car: scan the pump, log service, see what it really costs, and keep insurance cards and licenses ready. All private, in iCloud. (168)
+> Track real MPG and everything about your car: log fill-ups, log service, see what it really costs, and keep insurance cards and licenses ready. All private, in iCloud. (167)
 
 ## Description (4,000 max)
 
@@ -37,8 +37,9 @@ Alternative: **Real MPG, service & car cards** (29)
 > • Pick your station from the ones you use, or find stations nearby with Apple Maps
 > • See where you fill up most and which stations are cheaper than your average
 >
-> SNAP THE PUMP
-> • Point the camera at the pump or a receipt, and Tankful fills in gallons, price and total
+> FAST FILL-UPS
+> • Read gallons, price and total from a photo of your receipt, or type any two and Tankful works out the third
+> • After each fill-up, see that tank's real MPG next to your last tank and your average
 > • It only fills in numbers that check out (gallons × price = total)
 > • Read entirely on your device; the picture is never stored or sent
 >
@@ -132,7 +133,7 @@ Your call. One purchase covers iPhone, iPad and Mac (universal purchase) because
 - Sign-in required: **No**
 - Notes:
 
-> Tankful needs no account. To try it, tap "Add Your First Vehicle", then "Log Fill-up" twice with increasing odometer readings to see real MPG; entering a "Dashboard MPG" on the second fill-up shows the dashboard comparison. "From Photo" in a fill-up reads gallons, price and total from a pump or receipt picture on the device. The Drivers page stores license details and card pictures the user adds; Settings › Privacy can lock them behind Face ID. "Look Up This VIN" (Edit Vehicle) and "Check for Recalls" (a car's ••• menu) query NHTSA's public vehicle database, sending only the VIN or make/model/year, and only when tapped. In a fill-up, Station › "Find Stations Near Me" asks for location once and lists nearby gas stations from Apple Maps; location is used only then. Siri: "Show my insurance card in Tankful". Data syncs through the user's own iCloud Drive; with iCloud off, data stays on the device.
+> Tankful needs no account. To try it, tap "Add Your First Vehicle", then "Log Fill-up" twice with increasing odometer readings to see real MPG; entering a "Dashboard MPG" on the second fill-up shows the dashboard comparison. "From Photo" in a fill-up reads gallons, price and total from a receipt picture on the device. The Drivers page stores license details and card pictures the user adds; Settings › Privacy can lock them behind Face ID. "Look Up This VIN" (Edit Vehicle) and "Check for Recalls" (a car's ••• menu) query NHTSA's public vehicle database, sending only the VIN or make/model/year, and only when tapped. In a fill-up, Station › "Find Stations Near Me" asks for location once and lists nearby gas stations from Apple Maps; location is used only then. Siri: "Show my insurance card in Tankful". Data syncs through the user's own iCloud Drive; with iCloud off, data stays on the device.
 
 ## Export compliance
 

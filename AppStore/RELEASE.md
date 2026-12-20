@@ -26,7 +26,10 @@ Left to do for the Mac:
 3. Submit the Mac version.
 
 Since build 3, on `main` for the next build: the fill-up form works out the third of gallons,
-price and total; home screen quick actions to log a fill-up per car.
+price and total; home screen quick actions to log a fill-up per car; a summary after each new
+fill-up; Scan Pump removed (From Photo for receipts stays). Before submitting build 4, update the
+listing's promotional text and description from `Listing.md` and the third iPhone screenshot
+("Snap the pump"), which shows the removed feature.
 
 ## App Store Connect
 

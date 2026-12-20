@@ -750,3 +750,43 @@ private func tinyJPEG() throws -> Data {
     #expect(PumpMath.solve(gallons: 10, price: 2.79, total: nil, typed: [.total, .gallons]) == nil)
     #expect(PumpMath.solve(gallons: 0, price: nil, total: 40, typed: [.gallons, .total]) == nil)
 }
+
+@Test func fillUpSummaryCoversTanksPartialsAndMissedFillUps() throws {
+    let v = UUID()
+    let day: (Int) -> Date = { Date(timeIntervalSince1970: 1_780_000_000 + Double($0) * 86_400) }
+    let first = FuelEntry(vehicleID: v, date: day(0), odometer: 1000, gallons: 10, pricePerGallon: 3.0)
+    let second = FuelEntry(vehicleID: v, date: day(7), odometer: 1300, gallons: 10, pricePerGallon: 3.2)          // 30 MPG
+    let partial = FuelEntry(vehicleID: v, date: day(10), odometer: 1450, gallons: 4, pricePerGallon: 3.1, fill: .partial)
+    let third = FuelEntry(vehicleID: v, date: day(14), odometer: 1660, gallons: 8, pricePerGallon: 3.0)           // 360 / 12 = 30
+    let missed = FuelEntry(vehicleID: v, date: day(30), odometer: 2500, gallons: 9, pricePerGallon: 2.9, missedPrevious: true)
+    let fourth = FuelEntry(vehicleID: v, date: day(37), odometer: 2860, gallons: 9, pricePerGallon: 2.8)          // 40 MPG
+    let log = [first, second, partial, third, missed, fourth]
+
+    let start = try #require(FillUpSummary(entryID: first.id, in: log))
+    #expect(start.kind == .starting && start.milesSinceLast == nil)
+
+    let tank = try #require(FillUpSummary(entryID: second.id, in: log))
+    #expect(tank.kind == .tank && tank.tank?.mpg == 30 && tank.previousTank == nil)
+    #expect(tank.milesSinceLast == 300 && tank.daysSinceLast == 7)
+    #expect(abs((tank.priceChange ?? 0) - 0.2) < 0.0001)
+
+    let open = try #require(FillUpSummary(entryID: partial.id, in: log))
+    #expect(open.kind == .partial && open.openTankMiles == 150 && open.openTankGallons == 4)
+
+    let withPartial = try #require(FillUpSummary(entryID: third.id, in: log))
+    #expect(withPartial.partialsInTank == 1 && withPartial.tank?.mpg == 30)
+    #expect(withPartial.mpgChange == 0 && withPartial.tankCost == 4 * 3.1 + 8 * 3.0)
+
+    // A missed fill-up starts over, and its miles since the last one aren't shown.
+    let restart = try #require(FillUpSummary(entryID: missed.id, in: log))
+    #expect(restart.kind == .restarted && restart.milesSinceLast == nil && restart.tank == nil)
+
+    // The next tank compares with the last real tank, skipping the missed stretch.
+    let after = try #require(FillUpSummary(entryID: fourth.id, in: log))
+    #expect(after.kind == .tank && after.tank?.mpg == 40 && after.previousTank?.mpg == 30)
+    #expect(after.mpgChange == 10 && abs((after.mpgChangePercent ?? 0) - 33.333) < 0.01)
+    #expect(after.tankCount == 3 && after.isBestTank)
+    #expect(abs((after.averageMPG ?? 0) - (300 + 360 + 360) / 31.0) < 0.0001)
+
+    #expect(FillUpSummary(entryID: UUID(), in: log) == nil)
+}

@@ -147,7 +147,8 @@ enum ReminderStyle {
             return "Not logged yet. Tap Log to start the count."
         case .overdue:
             if let miles = s.milesLeft, miles <= 0 {
-                return "Overdue by \(Fmt.miles(-miles)) mi"
+                // Right at the mark rounds to "-0 mi".
+                return miles > -0.5 ? "Due now" : "Overdue by \(Fmt.miles(-miles)) mi"
             }
             if let due = s.dueDate {
                 return "Was due \(due.formatted(.dateTime.month(.abbreviated).day().year()))"

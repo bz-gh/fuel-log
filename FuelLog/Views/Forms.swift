@@ -23,6 +23,8 @@ struct FillUpForm: View {
     /// Gallons, price and total the user typed, oldest first; the third is worked out from the
     /// latest two. A price carried over from the last fill-up doesn't count as typed.
     @State private var typed: [PumpMath.Field]
+    /// Set once a new fill-up is saved: the form turns into its summary.
+    @State private var saved: FillUpSummary?
     let isNew: Bool
 
     init(entry: FuelEntry, isNew: Bool) {
@@ -93,6 +95,10 @@ struct FillUpForm: View {
 
     var body: some View {
         NavigationStack {
+            if let saved {
+                FillUpSummaryView(summary: saved, tint: tint) { dismiss() }
+                    .transition(.opacity)
+            } else {
             Form {
                 Section {
                     LiveMPGHeader(preview: preview, isPartial: entry.fill == .partial, tint: tint)
@@ -116,7 +122,7 @@ struct FillUpForm: View {
                     if let scanned {
                         ScanResultNote(reading: scanned)
                     } else {
-                        Text("Read gallons, price and total from the pump or your receipt. It all happens on this device.")
+                        Text("Read gallons, price and total from a photo of your receipt. It all happens on this device.")
                     }
                 }
 
@@ -204,11 +210,18 @@ struct FillUpForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.save(draft)
-                        dismiss()
+                        let saving = draft
+                        store.save(saving)
+                        let entries = store.fuelEntries(for: saving.vehicleID).filter { $0.id != saving.id } + [saving]
+                        if isNew, let summary = FillUpSummary(entryID: saving.id, in: entries) {
+                            withAnimation { saved = summary }
+                        } else {
+                            dismiss()
+                        }
                     }
                     .disabled(!isValid)
                 }
+            }
             }
         }
         .tint(tint)

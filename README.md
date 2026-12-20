@@ -75,6 +75,13 @@ Type any two of gallons, price per gallon and total, and the third is worked out
 price to 3 places, the total to the cent). The two most recently typed win, so a price carried
 over from the last fill-up is replaced once you type gallons and the total.
 
+After saving a new fill-up, a summary shows that tank's real MPG against the last tank and the
+car's average, what it cost (per gallon and per mile), miles and days since the last fill-up, and
+any service coming due. A partial fill-up says its gallons count toward the next full tank; a
+missed fill-up says the count starts over.
+
+Receipts can be read with **From Photo**. (Live pump scanning was removed as unreliable.)
+
 On iPhone and iPad, touch and hold the app icon for a **Log Fill-up** quick action for each of
 up to four cars (yours first, then rentals; most recently filled up first).
 
