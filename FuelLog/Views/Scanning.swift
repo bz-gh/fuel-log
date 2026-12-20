@@ -56,7 +56,7 @@ struct ScanButtons: View {
                 if reading.verified {
                     onRead(reading)
                 } else {
-                    problem = "Tankful only fills in numbers it can check: gallons × price has to match the total. "
+                    problem = "Tankful only fills in numbers it can check: amount × price has to match the total. "
                         + "Use a clear, flat photo of the whole receipt."
                 }
             } catch {
@@ -73,7 +73,7 @@ struct ScanResultNote: View {
     var body: some View {
         if let g = reading.gallons, let p = reading.pricePerGallon, let t = reading.total {
             Label {
-                Text("Filled in \(Fmt.gallons(g)) gal × \(Fmt.price(p)) = \(Fmt.money(t)). The numbers add up, but give them a glance.")
+                Text("Filled in \(g.formatted()) × \(p.formatted()) = \(Fmt.money(t)). The numbers add up, but give them a glance.")
             } icon: {
                 Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
             }

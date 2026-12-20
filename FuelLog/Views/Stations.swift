@@ -229,8 +229,9 @@ final class NearbyStations: NSObject, CLLocationManagerDelegate {
                 .compactMap { item, distance -> Place? in
                     guard let name = item.name, !name.isEmpty else { return nil }
                     let miles = distance / 1609.344
+                    let shown = Fmt.units.distance(fromMiles: miles)
                     let away = distance == .greatestFiniteMagnitude ? nil
-                        : miles < 0.1 ? "here" : "\(miles.formatted(.number.precision(.fractionLength(1)))) mi"
+                        : miles < 0.1 ? "here" : "\(shown.formatted(.number.precision(.fractionLength(1)))) '+D+'"
                     return Place(name: name, street: Self.street(of: item), away: away)
                 }
             state = .found(Array(places))

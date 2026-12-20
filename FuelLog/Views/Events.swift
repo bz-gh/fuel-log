@@ -143,7 +143,7 @@ struct EventRow: View {
             .padding(.vertical, 12)
             Spacer(minLength: 4)
             if let amount = event.amount {
-                Text(amount == 0 ? "Free" : amount.formatted(.currency(code: "USD").precision(.fractionLength(amount >= 1000 ? 0 : 2))))
+                Text(amount == 0 ? "Free" : amount.formatted(Fmt.currencyStyle.precision(.fractionLength(amount >= 1000 ? 0 : 2))))
                     .font(Theme.number(15, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(amount == 0 || event.kind == .sold || event.kind == .insuranceClaim ? .green : .primary)
@@ -158,7 +158,7 @@ struct EventRow: View {
     private var details: String {
         var parts = [event.date.formatted(.dateTime.month(.abbreviated).day().year())]
         if !event.title.trimmingCharacters(in: .whitespaces).isEmpty, event.kind != .other { parts.append(event.kind.title) }
-        if let odo = event.odometer { parts.append("\(Fmt.miles(odo)) mi") }
+        if let odo = event.odometer { parts.append("\(Fmt.distance(odo)) \(Fmt.distanceUnit)") }
         return parts.joined(separator: " · ")
     }
 }
@@ -216,8 +216,8 @@ struct EventForm: View {
                     DatePicker(selection: $event.date, displayedComponents: .date) { Label("Date", systemImage: "calendar") }
                     NumberField("Odometer", symbol: "road.lanes", value: $event.odometer, format: .number, prompt: Text("Miles"))
                         .decimalKeyboard()
-                    NumberField(event.kind.amountLabel, symbol: "dollarsign.circle", value: $event.amount, format: .number,
-                                prompt: Text("$0"))
+                    NumberField(event.kind.amountLabel, symbol: Fmt.currencySymbolImage, value: $event.amount, format: .number,
+                                prompt: Text(Fmt.money(0)))
                         .decimalKeyboard()
                     if !store.drivers.isEmpty {
                         DriverPicker(driverID: $event.driverID, title: "Driver")

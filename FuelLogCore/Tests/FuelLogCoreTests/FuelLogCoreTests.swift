@@ -790,3 +790,28 @@ private func tinyJPEG() throws -> Data {
 
     #expect(FillUpSummary(entryID: UUID(), in: log) == nil)
 }
+
+@Test func unitConversionsRoundTrip() {
+    let metric = UnitPreferences.metric
+    #expect(abs(metric.distance(fromMiles: 100) - 160.9344) < 1e-9)
+    #expect(abs(metric.volume(fromGallons: 1) - 3.785411784) < 1e-9)
+    // 30 MPG is about 7.84 L/100 km and 12.75 km/L.
+    #expect(abs(metric.economy(fromMPG: 30) - 7.8405) < 0.001)
+    var kmpl = metric; kmpl.economy = .kmPerLiter
+    #expect(abs(kmpl.economy(fromMPG: 30) - 12.754) < 0.001)
+    var uk = UnitPreferences.us; uk.economy = .mpgImperial
+    #expect(abs(uk.economy(fromMPG: 30) - 36.028) < 0.001)
+    // $3.785/gal is $1.000/L.
+    #expect(abs(metric.price(fromPerGallon: 3.785411784) - 1) < 1e-9)
+    // Every conversion comes back to where it started.
+    for prefs in [metric, kmpl, uk, .us] {
+        #expect(abs(prefs.miles(fromDistance: prefs.distance(fromMiles: 1234.5)) - 1234.5) < 1e-9)
+        #expect(abs(prefs.gallons(fromVolume: prefs.volume(fromGallons: 11.338)) - 11.338) < 1e-9)
+        #expect(abs(prefs.mpg(fromEconomy: prefs.economy(fromMPG: 38.4)) - 38.4) < 1e-9)
+        #expect(abs(prefs.perGallon(fromPrice: prefs.price(fromPerGallon: 3.459)) - 3.459) < 1e-9)
+    }
+    #expect(UnitPreferences.suggested(for: Locale(identifier: "en_US")).distance == .miles)
+    #expect(UnitPreferences.suggested(for: Locale(identifier: "en_GB")).economy == .mpgImperial)
+    let germany = UnitPreferences.suggested(for: Locale(identifier: "de_DE"))
+    #expect(germany.economy == .litersPer100km && germany.currency == "EUR")
+}

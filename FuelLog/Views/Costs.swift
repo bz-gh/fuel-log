@@ -73,7 +73,7 @@ struct CostCard: View {
                     }
                     HStack(spacing: 10) {
                         if let m = cost.perMonth { tile(money(m), "a month") }
-                        if let mile = cost.perMile { tile(mile.formatted(.currency(code: "USD").precision(.fractionLength(2))), "a mile") }
+                        if let mile = cost.perMile { tile(Fmt.perDistance(mile), "a \(Fmt.units.distance == .kilometers ? "kilometer" : "mile")") }
                         if let d = cost.depreciation { tile(money(abs(d)), d >= 0 ? "value lost" : "value gained") }
                     }
                     breakdown(cost)
@@ -152,7 +152,7 @@ struct CostCard: View {
 
     private func color(_ title: String) -> Color { title == "Value lost" ? .gray : ExpenseStyle.color(slice: title) }
 
-    private func money(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
+    private func money(_ v: Double) -> String { v.formatted(Fmt.currencyStyle.precision(.fractionLength(0))) }
 }
 
 struct ExpenseRow: View {
@@ -242,7 +242,7 @@ struct ExpenseForm: View {
                 }
 
                 Section {
-                    NumberField("Amount", symbol: "dollarsign.circle", value: $amount, format: .number, prompt: Text("$0.00"))
+                    NumberField("Amount", symbol: Fmt.currencySymbolImage, value: $amount, format: .number, prompt: Text(Fmt.money(0)))
                         .decimalKeyboard()
                     Picker(selection: $expense.repeats) {
                         ForEach(Expense.Repeat.allCases, id: \.self) { Text($0.title).tag($0) }

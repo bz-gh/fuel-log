@@ -48,6 +48,8 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
 
+                RegionSection()
+
                 Section {
                     LabeledContent {
                         Text(notificationText)
@@ -335,7 +337,7 @@ struct WelcomeView: View {
                     feature("car.2.fill", .blue, "Every car, rentals too",
                             "Keep the cars you own, rent and have sold in one place.")
                     feature("bell.badge.fill", .red, "Service reminders",
-                            "Oil changes and more, by miles or months.")
+                            "Oil changes and more, by distance or months.")
                     feature("lock.icloud.fill", .teal, "Private by design",
                             "No account. Your log syncs through your own iCloud Drive.")
                 }
@@ -384,5 +386,58 @@ struct WelcomeView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Settings › Region: distance, fuel, economy and currency. Only changes how numbers are shown
+/// and typed; the log is stored the same way whatever is picked.
+struct RegionSection: View {
+    @Bindable private var units = Units.shared
+
+    private static let commonCurrencies = ["USD", "CAD", "MXN", "EUR", "GBP", "CHF", "SEK", "NOK", "DKK", "PLN",
+                                           "AUD", "NZD", "JPY", "INR", "BRL", "ZAR"]
+
+    private var currencies: [String] {
+        var codes = Self.commonCurrencies
+        for extra in [Locale.current.currency?.identifier, units.prefs.currency].compactMap({ $0 }) where !codes.contains(extra) {
+            codes.append(extra)
+        }
+        return codes
+    }
+
+    private var regionName: String {
+        Locale.current.region.flatMap { Locale.current.localizedString(forRegionCode: $0.identifier) } ?? "Your Region"
+    }
+
+    var body: some View {
+        Section {
+            Picker(selection: $units.prefs.distance) {
+                Text("Miles").tag(UnitPreferences.Distance.miles)
+                Text("Kilometers").tag(UnitPreferences.Distance.kilometers)
+            } label: { Label("Distance", systemImage: "road.lanes") }
+            Picker(selection: $units.prefs.volume) {
+                Text("Gallons (U.S.)").tag(UnitPreferences.Volume.usGallons)
+                Text("Liters").tag(UnitPreferences.Volume.liters)
+                Text("Gallons (imperial)").tag(UnitPreferences.Volume.imperialGallons)
+            } label: { Label("Fuel", systemImage: "drop.fill") }
+            Picker(selection: $units.prefs.economy) {
+                Text("MPG (U.S.)").tag(UnitPreferences.Economy.mpgUS)
+                Text("MPG (imperial)").tag(UnitPreferences.Economy.mpgImperial)
+                Text("L/100 km").tag(UnitPreferences.Economy.litersPer100km)
+                Text("km/L").tag(UnitPreferences.Economy.kmPerLiter)
+            } label: { Label("Fuel economy", systemImage: "gauge.with.needle") }
+            Picker(selection: $units.prefs.currency) {
+                ForEach(currencies, id: \.self) { code in
+                    Text("\(Locale.current.localizedString(forCurrencyCode: code) ?? code) (\(code))").tag(code)
+                }
+            } label: { Label("Currency", systemImage: "banknote") }
+            if units.prefs != .suggested(for: .current) {
+                Button("Use Defaults for \(regionName)") { units.prefs = .suggested(for: .current) }
+            }
+        } header: {
+            Text("Region")
+        } footer: {
+            Text("Changes how numbers are shown and typed. Your log isn't converted, so you can switch back any time. Changing the currency changes only the symbol, not the amounts.")
+        }
     }
 }

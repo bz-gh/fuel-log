@@ -231,9 +231,9 @@ struct YearCard: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
                 let metrics = [
                     (Fmt.money(spend).replacingOccurrences(of: ".00", with: ""), "on fuel"),
-                    (Fmt.miles(milesThisYear(year: year)), "miles"),
-                    (Fmt.gallons(gallons.rounded()), "gallons"),
-                    (gallons > 0 ? Fmt.price(spend / gallons) : "—", "avg per gallon"),
+                    (Fmt.distance(milesThisYear(year: year)), Fmt.units.distanceName),
+                    (Fmt.units.volume(fromGallons: gallons).formatted(.number.precision(.fractionLength(0))), Fmt.units.volumeName),
+                    (gallons > 0 ? Fmt.price(spend / gallons) : "—", "avg per \(Fmt.units.volume == .liters ? "liter" : "gallon")"),
                 ]
                 ForEach(0..<(metrics.count / columns), id: \.self) { row in
                     GridRow {
@@ -418,13 +418,13 @@ struct GarageCard: View {
             Spacer(minLength: 18)
             HStack(alignment: .lastTextBaseline) {
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
-                    Text(Fmt.mpg(summary.averageMPG)).font(Theme.number(34)).monospacedDigit()
-                    Text("MPG").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.8))
+                    Text(Fmt.economy(summary.averageMPG)).font(Theme.number(34)).monospacedDigit()
+                    Text(Fmt.economyUnit).font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.8))
                 }
                 Spacer()
                 if let err = summary.dashboardErrorPercent {
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(Fmt.percent(err)).font(Theme.number(15, .semibold)).monospacedDigit()
+                        Text(Fmt.dashboardPercent(err)).font(Theme.number(15, .semibold)).monospacedDigit()
                         Text("dashboard").font(.caption2).foregroundStyle(.white.opacity(0.8))
                     }
                 }
@@ -599,7 +599,7 @@ struct ActivityRow: View {
         switch item.kind {
         case .fuel(let e):
             let place = e.station.isEmpty ? "Fill-up" : e.station
-            return "\(place) · \(Fmt.gallons(e.gallons)) gal"
+            return "\(place) · \(Fmt.volume(e.gallons)) \(Fmt.volumeUnit)"
         case .service(let r):
             return r.items.isEmpty ? (r.notes.isEmpty ? "Service" : r.notes) : r.items.joined(separator: ", ")
         case .event(let e):
@@ -611,7 +611,7 @@ struct ActivityRow: View {
         switch item.kind {
         case .fuel(let e): Fmt.money(e.cost)
         case .service(let r): r.cost.map { $0 > 0 ? Fmt.money($0) : "Free" } ?? "—"
-        case .event(let e): e.amount.map { $0.formatted(.currency(code: "USD").precision(.fractionLength($0 >= 1000 ? 0 : 2))) } ?? ""
+        case .event(let e): e.amount.map { $0.formatted(Fmt.currencyStyle.precision(.fractionLength($0 >= 1000 ? 0 : 2))) } ?? ""
         }
     }
 }

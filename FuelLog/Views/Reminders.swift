@@ -29,7 +29,7 @@ struct RemindersCard: View {
                 }
 
                 if items.isEmpty {
-                    Text("Get a heads-up before the next oil change: every \(Fmt.miles(ServiceReminder.defaultMiles)) miles or \(ServiceReminder.defaultMonths) months, whichever comes first.")
+                    Text("Get a heads-up before the next oil change: every \(Fmt.distance(ServiceReminder.defaultMiles)) \(Fmt.units.distanceName) or \(ServiceReminder.defaultMonths) months, whichever comes first.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -141,14 +141,14 @@ enum ReminderStyle {
 
     /// "1,240 mi left · around Mar 3, 2027", "Overdue by 300 mi", "Not logged yet · every 5,000 mi or 12 months"
     static func summary(_ s: ReminderStatus, reminder: ServiceReminder) -> String {
-        let interval = reminder.intervalDescription
+        let interval = Fmt.interval(reminder)
         switch s.level {
         case .notLogged:
             return "Not logged yet. Tap Log to start the count."
         case .overdue:
             if let miles = s.milesLeft, miles <= 0 {
                 // Right at the mark rounds to "-0 mi".
-                return miles > -0.5 ? "Due now" : "Overdue by \(Fmt.miles(-miles)) mi"
+                return miles > -0.5 ? "Due now" : "Overdue by \(Fmt.distance(-miles)) \(Fmt.distanceUnit)"
             }
             if let due = s.dueDate {
                 return "Was due \(due.formatted(.dateTime.month(.abbreviated).day().year()))"
@@ -156,7 +156,7 @@ enum ReminderStyle {
             return "Overdue"
         case .ok, .soon:
             var parts: [String] = []
-            if let miles = s.milesLeft { parts.append("\(Fmt.miles(miles)) mi left") }
+            if let miles = s.milesLeft { parts.append("\(Fmt.distance(miles)) \(Fmt.distanceUnit) left") }
             if let next = s.nextDate {
                 let estimated = s.estimatedMilesDate == next && s.dueDate != next
                 parts.append((estimated ? "around " : "by ") + next.formatted(.dateTime.month(.abbreviated).day().year()))
@@ -232,8 +232,10 @@ struct ReminderForm: View {
                         Label("By distance", systemImage: "road.lanes")
                     }
                     if reminder.intervalMiles != nil {
-                        NumberField("Every (miles)", value: $reminder.intervalMiles, format: .number,
-                                    prompt: Text(Fmt.miles(ServiceReminder.defaultMiles)))
+                        NumberField("Every (\(Fmt.units.distanceName))",
+                                    value: $reminder.intervalMiles.shown(Fmt.units.distance(fromMiles:), Fmt.units.miles(fromDistance:)),
+                                    format: .number,
+                                    prompt: Text(Fmt.distance(ServiceReminder.defaultMiles)))
                             .decimalKeyboard()
                     }
                     Toggle(isOn: Binding(
@@ -261,7 +263,7 @@ struct ReminderForm: View {
                     }
                     if let last = s.lastDate {
                         LabeledContent("Last done", value: [last.formatted(.dateTime.month(.abbreviated).day().year()),
-                                                          s.lastOdometer.map { Fmt.miles($0) + " mi" } ?? ""]
+                                                          s.lastOdometer.map { Fmt.distance($0) + " " + Fmt.distanceUnit } ?? ""]
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                     }
                 }
@@ -333,7 +335,7 @@ enum ReminderNotifier {
                 when.hour = 9
                 let content = UNMutableNotificationContent()
                 content.title = "\(reminder.item) due"
-                content.body = "\(vehicle.displayName) is due for \(reminder.item.lowercased()). \(reminder.intervalDescription), whichever comes first."
+                content.body = "\(vehicle.displayName) is due for \(reminder.item.lowercased()). \(Fmt.interval(reminder)), whichever comes first."
                 content.sound = .default
                 let request = UNNotificationRequest(identifier: prefix + reminder.id.uuidString, content: content,
                                                     trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))

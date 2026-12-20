@@ -69,9 +69,19 @@ rows already imported are skipped. A note that contains only a number (for
 example `19.9`) is imported as that fill-up's dashboard MPG. A Fuelly "Reset"
 fill-up becomes "missed logging the previous fill-up".
 
+## Units and currency
+
+Settings › Region picks distance (miles or kilometers), fuel (U.S. gallons, liters or imperial
+gallons), fuel economy (MPG, imperial MPG, L/100 km or km/L) and currency. New installs start
+with what the device's region usually uses. The log is always stored in miles, U.S. gallons and
+price per U.S. gallon (`UnitPreferences` in the core does the conversions), so switching never
+changes a record and CSV import/export stays in Fuelly's U.S. units. The currency is only the
+symbol shown; amounts are not converted.
+
 ## Logging a fill-up
 
-Type any two of gallons, price per gallon and total, and the third is worked out (gallons and
+The fuel amount is typed the way a pump shows it, with the decimal point placed for you (1 2 5 0 0
+is 12.500 gal; litres take two places). Type any two of gallons, price per gallon and total, and the third is worked out (gallons and
 price to 3 places, the total to the cent). The two most recently typed win, so a price carried
 over from the last fill-up is replaced once you type gallons and the total.
 

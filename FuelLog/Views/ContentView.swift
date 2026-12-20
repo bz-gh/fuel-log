@@ -404,8 +404,8 @@ struct VehicleRow: View {
             Spacer(minLength: 4)
             if let mpg = summary.averageMPG {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(Fmt.mpg(mpg)).font(Theme.number(17, .semibold)).monospacedDigit()
-                    Text("MPG").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                    Text(Fmt.economy(mpg)).font(Theme.number(17, .semibold)).monospacedDigit()
+                    Text(Fmt.economyUnit).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                 }
             }
         }

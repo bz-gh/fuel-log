@@ -64,28 +64,101 @@ struct FuelLogApp: App {
 
 // MARK: - Formatting
 
-enum Fmt {
-    static func mpg(_ v: Double?) -> String {
-        guard let v else { return "—" }
-        return v.formatted(.number.precision(.fractionLength(1)))
+/// The Region setting: how numbers are shown and typed. Views that format numbers through `Fmt`
+/// redraw when it changes, because reading `prefs` is observed.
+@Observable
+final class Units {
+    static let shared = Units()
+    private static let key = "units"
+
+    var prefs: UnitPreferences {
+        didSet {
+            if let data = try? JSONEncoder().encode(prefs) { UserDefaults.standard.set(data, forKey: Self.key) }
+        }
     }
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: Self.key),
+           let saved = try? JSONDecoder().decode(UnitPreferences.self, from: data) {
+            prefs = saved
+        } else {
+            prefs = .suggested(for: .current)
+        }
+    }
+}
+
+enum Fmt {
+    static var units: UnitPreferences { Units.shared.prefs }
+
+    /// Fuel economy, from MPG, in the chosen unit (number only; see `economyUnit`).
+    static func economy(_ mpg: Double?) -> String {
+        guard let mpg, mpg > 0 else { return "—" }
+        return units.economy(fromMPG: mpg).formatted(.number.precision(.fractionLength(1)))
+    }
+
+    static var economyUnit: String { units.economySymbol }
+
+    /// A distance, from miles (number only; see `distanceUnit`).
+    static func distance(_ miles: Double) -> String {
+        units.distance(fromMiles: miles).formatted(.number.precision(.fractionLength(0)))
+    }
+
+    static var distanceUnit: String { units.distanceSymbol }
+
+    /// A fuel amount, from U.S. gallons (number only; see `volumeUnit`).
+    static func volume(_ gallons: Double) -> String {
+        units.volume(fromGallons: gallons).formatted(.number.precision(.fractionLength(0...units.volumeDecimals)))
+    }
+
+    static var volumeUnit: String { units.volumeSymbol }
 
     static func money(_ v: Double?) -> String {
         guard let v else { return "—" }
-        return v.formatted(.currency(code: "USD"))
+        return v.formatted(.currency(code: units.currency))
     }
 
-    static func price(_ v: Double?) -> String {
-        guard let v else { return "—" }
-        return "$" + v.formatted(.number.precision(.fractionLength(3)))
+    /// Price per shown fuel unit, from price per U.S. gallon, to three places.
+    static func price(_ perGallon: Double?) -> String {
+        guard let perGallon else { return "—" }
+        return units.price(fromPerGallon: perGallon).formatted(.currency(code: units.currency).precision(.fractionLength(3)))
     }
 
-    static func miles(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(0)))
+    /// Cost per shown distance unit, from cost per mile.
+    static func perDistance(_ perMile: Double?) -> String {
+        guard let perMile else { return "—" }
+        return units.cost(fromPerMile: perMile).formatted(.currency(code: units.currency).precision(.fractionLength(2...3)))
     }
 
-    static func gallons(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(0...3)))
+    /// "Every 5,000 mi or 12 months", in the chosen distance unit.
+    static func interval(_ reminder: ServiceReminder) -> String {
+        var parts: [String] = []
+        if let m = reminder.intervalMiles { parts.append("\(distance(m)) \(distanceUnit)") }
+        if let t = reminder.intervalMonths { parts.append(t == 1 ? "1 month" : "\(t) months") }
+        return parts.isEmpty ? "No interval set" : "Every " + parts.joined(separator: " or ")
+    }
+
+    /// An SF Symbol for the chosen currency's sign.
+    static var currencySymbolImage: String {
+        switch units.currency {
+        case "EUR": "eurosign.circle"
+        case "GBP": "sterlingsign.circle"
+        case "JPY": "yensign.circle"
+        case "INR": "indianrupeesign.circle"
+        case "CHF", "SEK", "NOK", "DKK", "PLN", "BRL", "ZAR": "banknote"
+        default: "dollarsign.circle"
+        }
+    }
+
+    /// Currency amounts typed into a field: the right symbol and decimals.
+    static var currencyStyle: FloatingPointFormatStyle<Double>.Currency { .currency(code: units.currency) }
+
+    /// How far the dashboard is off, as shown: in MPG-type units a positive number means the
+    /// dashboard is optimistic; in L/100 km the same error reads negative (the dashboard claims
+    /// less fuel). `percent` is the MPG-based error.
+    static func dashboardPercent(_ percent: Double?) -> String {
+        guard let percent else { return "—" }
+        if units.lowerIsBetter { return Fmt.percent(100 / (1 + percent / 100) - 100) }
+        return Fmt.percent(percent)
     }
 
     static func percent(_ v: Double?) -> String {

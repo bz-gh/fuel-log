@@ -15,8 +15,11 @@ struct FillUpForm: View {
     @Environment(LogStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var entry: FuelEntry
+    // Odometer, fuel and price as shown and typed, in the Region setting's units; converted
+    // to miles, gallons and price per gallon on saving.
     @State private var odometer: Double?
-    @State private var gallons: Double?
+    @State private var volume: Double?
+    @State private var price: Double?
     /// What the last scan filled in, shown under the scan buttons.
     @State private var scanned: PumpReading?
     @State private var choosingStation = false
@@ -26,11 +29,15 @@ struct FillUpForm: View {
     /// Set once a new fill-up is saved: the form turns into its summary.
     @State private var saved: FillUpSummary?
     let isNew: Bool
+    private let units: UnitPreferences
 
     init(entry: FuelEntry, isNew: Bool) {
+        let units = Fmt.units
+        self.units = units
         _entry = State(initialValue: entry)
-        _odometer = State(initialValue: isNew ? nil : entry.odometer)
-        _gallons = State(initialValue: isNew ? nil : entry.gallons)
+        _odometer = State(initialValue: isNew ? nil : units.distance(fromMiles: entry.odometer).roundedForInput)
+        _volume = State(initialValue: isNew ? nil : units.volume(fromGallons: entry.gallons).roundedForInput)
+        _price = State(initialValue: entry.pricePerGallon.map { (units.price(fromPerGallon: $0) * 1000).rounded() / 1000 })
         // Editing: changing gallons or the total works out the price again.
         _typed = State(initialValue: isNew ? [] : [.price, .gallons, .total])
         self.isNew = isNew
@@ -42,31 +49,32 @@ struct FillUpForm: View {
 
     private var draft: FuelEntry {
         var e = entry
-        e.odometer = odometer ?? 0
-        e.gallons = gallons ?? 0
-        if e.totalCost == nil, let p = e.pricePerGallon { e.totalCost = (p * e.gallons * 100).rounded() / 100 }
+        e.odometer = units.miles(fromDistance: odometer ?? 0)
+        e.gallons = units.gallons(fromVolume: volume ?? 0)
+        e.pricePerGallon = price.map(units.perGallon(fromPrice:))
+        if e.totalCost == nil, let p = price, let v = volume { e.totalCost = (p * v * 100).rounded() / 100 }
         return e
     }
 
     /// MPG this fill-up would get, computed against the rest of the log.
     private var preview: TankResult? {
-        guard (odometer ?? 0) > 0, (gallons ?? 0) > 0 else { return nil }
+        guard (odometer ?? 0) > 0, (volume ?? 0) > 0 else { return nil }
         let others = store.fuelEntries(for: entry.vehicleID).filter { $0.id != entry.id }
         return Economy.tanks(others + [draft])[entry.id]
     }
 
     private func pumpValue(_ field: PumpMath.Field) -> Double? {
         switch field {
-        case .gallons: gallons
-        case .price: entry.pricePerGallon
+        case .gallons: volume
+        case .price: price
         case .total: entry.totalCost
         }
     }
 
     private func setPumpValue(_ field: PumpMath.Field, _ value: Double?) {
         switch field {
-        case .gallons: gallons = value
-        case .price: entry.pricePerGallon = value
+        case .gallons: volume = value
+        case .price: price = value
         case .total: entry.totalCost = value
         }
     }
@@ -81,7 +89,7 @@ struct FillUpForm: View {
             setPumpValue(field, new)
             typed.removeAll { $0 == field }
             if new != nil { typed.append(field) }
-            if let solved = PumpMath.solve(gallons: gallons, price: entry.pricePerGallon,
+            if let solved = PumpMath.solve(gallons: volume, price: price,
                                            total: entry.totalCost, typed: typed) {
                 typed.removeAll { $0 == solved.field }
                 setPumpValue(solved.field, solved.value)
@@ -89,7 +97,7 @@ struct FillUpForm: View {
         }
     }
 
-    private var isValid: Bool { (odometer ?? 0) > 0 && (gallons ?? 0) > 0 }
+    private var isValid: Bool { (odometer ?? 0) > 0 && (volume ?? 0) > 0 }
 
     private var tint: Color { store.vehicle(entry.vehicleID).map(Theme.color(for:)) ?? Theme.accent }
 
@@ -109,8 +117,8 @@ struct FillUpForm: View {
                 Section {
                     ScanButtons(tint: tint) { reading in
                         withAnimation {
-                            gallons = reading.gallons
-                            entry.pricePerGallon = reading.pricePerGallon
+                            volume = reading.gallons
+                            price = reading.pricePerGallon
                             entry.totalCost = reading.total
                             typed = [.price, .gallons, .total]
                             scanned = reading
@@ -122,21 +130,21 @@ struct FillUpForm: View {
                     if let scanned {
                         ScanResultNote(reading: scanned)
                     } else {
-                        Text("Read gallons, price and total from a photo of your receipt. It all happens on this device.")
+                        Text("Read \(units.volumeName), price and total from a photo of your receipt. It all happens on this device.")
                     }
                 }
 
                 Section("Fill-up") {
                     DatePicker(selection: $entry.date) { Label("Date", systemImage: "calendar") }
                     NumberField("Odometer", symbol: "road.lanes", value: $odometer, format: .number,
-                                prompt: Text(lastOdometer.map { "Last \(Fmt.miles($0))" } ?? "Miles"))
+                                prompt: Text(lastOdometer.map { "Last \(Fmt.distance($0))" } ?? units.distanceName.capitalized))
                         .decimalKeyboard()
-                    NumberField("Gallons", symbol: "drop.fill", value: pumpBinding(.gallons), format: .number, prompt: Text("0.000"))
-                        .decimalKeyboard()
-                    NumberField("Price / gal", symbol: "dollarsign.circle", value: pumpBinding(.price), format: .number, prompt: Text("0.000"))
+                    FixedDecimalField(units.volumeName.capitalized, symbol: "drop.fill", value: pumpBinding(.gallons),
+                                      decimals: units.volumeDecimals)
+                    NumberField("Price / \(units.volumeSymbol)", symbol: Fmt.currencySymbolImage, value: pumpBinding(.price), format: .number, prompt: Text("0.000"))
                         .decimalKeyboard()
                     NumberField("Total", symbol: "creditcard", value: pumpBinding(.total), format: .number,
-                                prompt: Text(draft.cost.map { Fmt.money($0) } ?? "$0.00"))
+                                prompt: Text(Fmt.money(draft.cost ?? 0)))
                         .decimalKeyboard()
                     if !store.drivers.isEmpty {
                         DriverPicker(driverID: $entry.driverID)
@@ -156,7 +164,8 @@ struct FillUpForm: View {
                 }
 
                 Section {
-                    NumberField("Dashboard MPG", symbol: "gauge.with.needle", value: $entry.dashboardMPG,
+                    NumberField("Dashboard \(units.economySymbol)", symbol: "gauge.with.needle",
+                                value: $entry.dashboardMPG.shown(units.economy(fromMPG:), units.mpg(fromEconomy:)),
                                 format: .number, prompt: Text("Trip computer"))
                         .decimalKeyboard()
                 } header: {
@@ -623,6 +632,89 @@ struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String
     }
 }
 
+/// A number typed the way a pump shows it, with the decimal point placed for you: typing
+/// 1 2 5 0 0 gives 12.500 (gallons, three places) or 1 2 5 0 gives 12.50 (litres, two places).
+/// Empty, it shows a dimmed 00.000.
+struct FixedDecimalField: View {
+    let label: String
+    let symbol: String?
+    @Binding var value: Double?
+    let decimals: Int
+    /// Exactly what was typed. The field itself is invisible and never rewritten while typing
+    /// (rewriting it loses fast keystrokes); the number shown on top places the decimal point.
+    @State private var digits = ""
+    @FocusState private var focused: Bool
+
+    init(_ label: String, symbol: String? = nil, value: Binding<Double?>, decimals: Int) {
+        self.label = label
+        self.symbol = symbol
+        self._value = value
+        self.decimals = decimals
+    }
+
+    private var scale: Double { pow(10, Double(decimals)) }
+
+    private func digits(for value: Double?) -> String {
+        guard let value, value > 0 else { return "" }
+        return String(Int((value * scale).rounded()))
+    }
+
+    private var shown: String {
+        (value ?? 0).formatted(.number.precision(.fractionLength(decimals)).grouping(.never))
+    }
+
+    var body: some View {
+        LabeledContent {
+            ZStack(alignment: .trailing) {
+                TextField(text: $digits, prompt: Text("")) { Text(label) }
+                    .labelsHidden()
+                    .foregroundStyle(.clear)
+                    .tint(.clear)
+                    .focused($focused)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+                Text(value == nil ? "00." + String(repeating: "0", count: decimals) : shown)
+                    .monospacedDigit()
+                    .foregroundStyle(value == nil ? AnyShapeStyle(.tertiary) : focused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .allowsHitTesting(false)
+            }
+        } label: {
+            if let symbol { Label(label, systemImage: symbol) } else { Text(label) }
+        }
+        .onAppear { digits = digits(for: value) }
+        .onChange(of: digits) { _, new in
+            var clean = String(new.filter(\.isWholeNumber).drop { $0 == "0" }.prefix(9))
+            if clean != new { digits = clean; return }
+            if clean.isEmpty { clean = "0" }
+            let typed = Double(clean).map { $0 / scale }
+            if digits(for: value) != digits { value = (typed ?? 0) > 0 ? typed : nil }
+        }
+        // Filled in from elsewhere (the other two numbers, or a receipt).
+        .onChange(of: value) { _, new in
+            let wanted = digits(for: new)
+            if wanted != digits { digits = wanted }
+        }
+    }
+}
+
+extension Binding where Value == Double? {
+    /// The same number in another unit: `toShown` converts what's stored into what's shown and
+    /// typed, `toStored` the other way. Shown values are rounded so a typed 6.5 reads back as 6.5.
+    func shown(_ toShown: @escaping (Double) -> Double, _ toStored: @escaping (Double) -> Double) -> Binding<Double?> {
+        Binding {
+            wrappedValue.map { toShown($0).roundedForInput }
+        } set: {
+            wrappedValue = $0.map(toStored)
+        }
+    }
+}
+
+extension Double {
+    /// Enough places for anything typed, without conversion noise (6.4999999 → 6.5).
+    var roundedForInput: Double { (self * 1_000).rounded() / 1_000 }
+}
+
 extension View {
     /// Adds a Done button above the iPhone/iPad number pad, which has no return key.
     func keyboardDoneButton() -> some View {
@@ -651,16 +743,16 @@ struct LiveMPGHeader: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(preview.map { Fmt.mpg($0.mpg) } ?? "—")
+                Text(Fmt.economy(preview?.mpg))
                     .font(Theme.number(54))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Text("MPG").font(Theme.number(18, .semibold)).opacity(0.85)
+                Text(Fmt.economyUnit).font(Theme.number(18, .semibold)).opacity(0.85)
             }
             .animation(.snappy, value: preview?.mpg)
 
             if let pct = preview?.dashboardErrorPercent, let dash = preview?.dashboardMPG {
-                Label("Dashboard says \(Fmt.mpg(dash)) · \(Fmt.percent(pct))", systemImage: "gauge.with.needle")
+                Label("Dashboard says \(Fmt.economy(dash)) · \(Fmt.dashboardPercent(pct))", systemImage: "gauge.with.needle")
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -681,7 +773,7 @@ struct LiveMPGHeader: View {
 
     private var message: String {
         if isPartial { return "Partial fills count toward the next full tank" }
-        return preview == nil ? "Real MPG appears as you type" : "Real MPG for this tank"
+        return preview == nil ? "Real \(Fmt.economyUnit) appears as you type" : "Real \(Fmt.economyUnit) for this tank"
     }
 }
 
@@ -725,10 +817,12 @@ struct ServiceForm: View {
             Form {
                 Section {
                     DatePicker(selection: $record.date, displayedComponents: .date) { Label("Date", systemImage: "calendar") }
-                    NumberField("Odometer", symbol: "road.lanes", value: $record.odometer, format: .number,
-                                prompt: Text(lastOdometer.map { "Last \(Fmt.miles($0))" } ?? "Miles"))
+                    NumberField("Odometer", symbol: "road.lanes",
+                                value: $record.odometer.shown(Fmt.units.distance(fromMiles:), Fmt.units.miles(fromDistance:)),
+                                format: .number,
+                                prompt: Text(lastOdometer.map { "Last \(Fmt.distance($0))" } ?? Fmt.units.distanceName.capitalized))
                         .decimalKeyboard()
-                    NumberField("Cost", symbol: "creditcard", value: $record.cost, format: .number, prompt: Text("$0.00"))
+                    NumberField("Cost", symbol: "creditcard", value: $record.cost, format: .number, prompt: Text(Fmt.money(0)))
                         .decimalKeyboard()
                     LabeledContent {
                         TextField("Shop", text: $record.location, prompt: Text("Dealer, shop, DIY"))

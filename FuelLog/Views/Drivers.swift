@@ -155,7 +155,7 @@ struct DriverCard: View {
                 if let stats = stats {
                     DetailGroup(title: "Last 12 Months", symbol: "fuelpump.fill") {
                         DetailRow(label: "Fill-ups", value: "\(stats.count) · \(Fmt.money(stats.spent))")
-                        if stats.miles > 0 { DetailRow(label: "Driven", value: "\(Fmt.miles(stats.miles)) mi") }
+                        if stats.miles > 0 { DetailRow(label: "Driven", value: "\(Fmt.distance(stats.miles)) \(Fmt.distanceUnit)") }
                         if let car = stats.lastCar { DetailRow(label: "Last", value: car) }
                     }
                 }

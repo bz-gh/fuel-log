@@ -241,7 +241,7 @@ struct HeroCard: View {
                     .background(.white.opacity(0.2), in: .capsule)
                 Spacer()
                 if let best = summary.bestMPG {
-                    Label("Best \(Fmt.mpg(best))", systemImage: "trophy.fill")
+                    Label("Best \(Fmt.economy(best))", systemImage: "trophy.fill")
                         .font(.caption.weight(.semibold))
                         .opacity(0.9)
                 }
@@ -251,26 +251,25 @@ struct HeroCard: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Fmt.mpg(summary.averageMPG))
+                    Text(Fmt.economy(summary.averageMPG))
                         .font(Theme.number(64))
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                    Text("MPG").font(Theme.number(20, .semibold)).opacity(0.85)
+                    Text(Fmt.economyUnit).font(Theme.number(20, .semibold)).opacity(0.85)
                 }
                 Text(summary.tanks == 0
-                     ? "Log two full tanks to see real MPG"
+                     ? "Log two full tanks to see real \(Fmt.economyUnit)"
                      : "Real average over \(summary.tanks) \(summary.tanks == 1 ? "tank" : "tanks")")
                     .font(.subheadline)
                     .opacity(0.85)
             }
 
             HStack(spacing: 0) {
-                metric(Fmt.miles(summary.distanceLogged), "miles")
+                metric(Fmt.distance(summary.distanceLogged), Fmt.units.distanceName)
                 divider
                 metric(Fmt.money(summary.totalCost), "fuel spend")
                 divider
-                metric(summary.costPerMile.map { "\(($0 * 100).formatted(.number.precision(.fractionLength(1))))¢" } ?? "—",
-                       "per mile")
+                metric(costPerDistance, "per \(Fmt.units.distance == .kilometers ? "km" : "mile")")
             }
             .padding(.vertical, 12)
             .background(.white.opacity(vehicle.photoID == nil ? 0.14 : 0.18), in: .rect(cornerRadius: 14, style: .continuous))
@@ -314,6 +313,13 @@ struct HeroCard: View {
         Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 28)
     }
 
+    private var costPerDistance: String {
+        guard let perMile = summary.costPerMile else { return "—" }
+        let shown = Fmt.units.cost(fromPerMile: perMile)
+        if Fmt.units.currency == "USD" { return (shown * 100).formatted(.number.precision(.fractionLength(1))) + "¢" }
+        return shown.formatted(Fmt.currencyStyle.precision(.fractionLength(2...3)))
+    }
+
     private func metric(_ value: String, _ label: String) -> some View {
         VStack(spacing: 1) {
             Text(value).font(Theme.number(17, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
@@ -333,7 +339,7 @@ struct DashboardCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 CardHeader(title: "Dashboard vs Real", symbol: "gauge.open.with.lines.needle.33percent") {
                     if let pct = summary.dashboardErrorPercent {
-                        Pill(Fmt.percent(pct), tint: Fmt.errorColor(pct))
+                        Pill(Fmt.dashboardPercent(pct), tint: Fmt.errorColor(pct))
                     }
                 }
                 if let dash = summary.dashboardAverageMPG, let real = summary.realMPGForDashboardTanks,
@@ -362,9 +368,10 @@ struct DashboardCard: View {
 
     private func verdict(_ pct: Double) -> String {
         if abs(pct) < 2 { return "Your trip computer is spot on." }
+        let amount = abs(pct).formatted(.number.precision(.fractionLength(1)))
         return pct > 0
-            ? "Your trip computer reads \(Fmt.mpg(abs(pct)))% high."
-            : "Your trip computer reads \(Fmt.mpg(abs(pct)))% low."
+            ? "Your trip computer is \(amount)% optimistic."
+            : "Your trip computer is \(amount)% pessimistic."
     }
 
     private func bar(_ label: String, _ value: Double, _ top: Double, _ color: Color) -> some View {
@@ -372,7 +379,7 @@ struct DashboardCard: View {
             HStack {
                 Text(label).font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Text(Fmt.mpg(value)).font(Theme.number(15, .semibold)).monospacedDigit()
+                Text(Fmt.economy(value)).font(Theme.number(15, .semibold)).monospacedDigit()
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -397,8 +404,8 @@ struct RangeCard: View {
                 CardHeader(title: "At a Glance", symbol: "chart.bar.fill")
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                     GridRow {
-                        stat("Best tank", Fmt.mpg(summary.bestMPG), "arrow.up.circle.fill", .green)
-                        stat("Worst tank", Fmt.mpg(summary.worstMPG), "arrow.down.circle.fill", .orange)
+                        stat("Best tank", Fmt.economy(summary.bestMPG), "arrow.up.circle.fill", .green)
+                        stat("Worst tank", Fmt.economy(summary.worstMPG), "arrow.down.circle.fill", .orange)
                     }
                     GridRow {
                         stat("Avg price", averagePrice, "dollarsign.circle.fill", .blue)
@@ -455,13 +462,14 @@ struct TrendCard: View {
     var body: some View {
         let points = visiblePoints
         let values = points.flatMap { [$0.mpg] + ($0.dashboard.map { [$0] } ?? []) }
-        let lo = ((values.min() ?? 0) - 2).rounded(.down)
-        let hi = ((values.max() ?? 40) + 2).rounded(.up)
+        let pad = max(((values.max() ?? 40) - (values.min() ?? 0)) * 0.15, 0.5)
+        let lo = max(0, ((values.min() ?? 0) - pad).rounded(.down))
+        let hi = ((values.max() ?? 40) + pad).rounded(.up)
         let picked = selected.flatMap { date in points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
 
         Card {
             VStack(alignment: .leading, spacing: 14) {
-                CardHeader(title: "MPG per Tank", symbol: "chart.xyaxis.line") {
+                CardHeader(title: "\(Fmt.economyUnit) per Tank", symbol: "chart.xyaxis.line") {
                     Picker("Range", selection: $span) {
                         ForEach(Span.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -488,11 +496,11 @@ struct TrendCard: View {
                         }
                     }
                     if let average {
-                        RuleMark(y: .value("Average", average))
+                        RuleMark(y: .value("Average", Fmt.units.economy(fromMPG: average)))
                             .foregroundStyle(.secondary.opacity(0.6))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             .annotation(position: .top, alignment: .leading) {
-                                Text("avg \(Fmt.mpg(average))").font(.caption2).foregroundStyle(.secondary)
+                                Text("avg \(Fmt.economy(average))").font(.caption2).foregroundStyle(.secondary)
                             }
                     }
                     if let picked {
@@ -530,7 +538,12 @@ struct TrendCard: View {
     }
 
     private var visiblePoints: [Point] {
-        let all = entries.compactMap { e in tanks[e.id].map { Point(date: e.date, mpg: $0.mpg, dashboard: $0.dashboardMPG) } }
+        // Plotted in the chosen unit.
+        let units = Fmt.units
+        let all = entries.compactMap { e in
+            tanks[e.id].map { Point(date: e.date, mpg: units.economy(fromMPG: $0.mpg),
+                                    dashboard: $0.dashboardMPG.map(units.economy(fromMPG:))) }
+        }
             .sorted { $0.date < $1.date }
         guard let latest = all.last?.date, span != .all else { return all }
         let months = span == .sixMonths ? -6 : -12
@@ -542,14 +555,17 @@ struct TrendCard: View {
     private func callout(_ p: Point) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(p.date, format: .dateTime.month(.abbreviated).day().year()).font(.caption2).foregroundStyle(.secondary)
-            Text("\(Fmt.mpg(p.mpg)) MPG").font(Theme.number(15, .semibold))
+            Text("\(shown(p.mpg)) \(Fmt.economyUnit)").font(Theme.number(15, .semibold))
             if let d = p.dashboard {
-                Text("Dash \(Fmt.mpg(d))").font(.caption2).foregroundStyle(Theme.dashboard)
+                Text("Dash \(shown(d))").font(.caption2).foregroundStyle(Theme.dashboard)
             }
         }
         .padding(8)
         .background(.regularMaterial, in: .rect(cornerRadius: 10))
     }
+
+    /// Chart points are already in the chosen unit.
+    private func shown(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
 
     private func legend(_ label: String, _ color: Color, _ symbol: String) -> some View {
         Label {
@@ -663,7 +679,7 @@ struct FillUpRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.station.isEmpty ? "\(Fmt.miles(entry.odometer)) mi" : entry.station)
+                    Text(entry.station.isEmpty ? "\(Fmt.distance(entry.odometer)) \(Fmt.distanceUnit)" : entry.station)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
                     if !entry.station.isEmpty { StationBadge(name: entry.station, size: 20) }
@@ -681,13 +697,13 @@ struct FillUpRow: View {
 
             VStack(alignment: .trailing, spacing: 2) {
                 if let tank {
-                    Text(Fmt.mpg(tank.mpg)).font(Theme.number(18, .semibold)).monospacedDigit()
+                    Text(Fmt.economy(tank.mpg)).font(Theme.number(18, .semibold)).monospacedDigit()
                     if let dash = entry.dashboardMPG {
-                        Text("Dash \(Fmt.mpg(dash))")
+                        Text("Dash \(Fmt.economy(dash))")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(Theme.dashboard)
                     } else if let average {
-                        trend(tank.mpg - average)
+                        trend(tank.mpg, average)
                     }
                 } else {
                     Text("—").font(Theme.number(18, .semibold)).foregroundStyle(.tertiary)
@@ -701,18 +717,21 @@ struct FillUpRow: View {
     }
 
     private var details: String {
-        var parts = ["\(Fmt.gallons(entry.gallons)) gal"]
+        var parts = ["\(Fmt.volume(entry.gallons)) \(Fmt.volumeUnit)"]
         if let p = entry.pricePerGallon, p > 0 { parts.append(Fmt.price(p)) }
         if let c = entry.cost, c > 0 { parts.append(Fmt.money(c)) }
         return parts.joined(separator: " · ")
     }
 
-    private func trend(_ delta: Double) -> some View {
-        let up = delta >= 0
-        return Label(Fmt.mpg(abs(delta)), systemImage: up ? "arrow.up" : "arrow.down")
+    /// How this tank compares with the average: green when better. The arrow follows the shown
+    /// number, so in L/100 km a better tank points down.
+    private func trend(_ mpg: Double, _ average: Double) -> some View {
+        let better = mpg >= average
+        let shown = Fmt.units.economy(fromMPG: mpg) - Fmt.units.economy(fromMPG: average)
+        return Label(abs(shown).formatted(.number.precision(.fractionLength(1))), systemImage: shown >= 0 ? "arrow.up" : "arrow.down")
             .labelStyle(.titleAndIcon)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(up ? .green : .orange)
+            .foregroundStyle(better ? .green : .orange)
     }
 }
 
@@ -838,7 +857,7 @@ struct LastDoneTile: View {
         if Calendar.current.isDateInToday(last.date) { return "Today" }
         let when = last.date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
         if let odo = last.odometer, let now = currentOdometer, now > odo {
-            return "\(Fmt.miles(now - odo)) mi · \(when)"
+            return "\(Fmt.distance(now - odo)) \(Fmt.distanceUnit) · \(when)"
         }
         return when
     }
@@ -860,7 +879,7 @@ struct ServiceRow: View {
                     .lineLimit(2)
                 HStack(spacing: 4) {
                     Text([record.date.formatted(.dateTime.month(.abbreviated).day().year()),
-                          record.odometer.map { Fmt.miles($0) + " mi" } ?? "",
+                          record.odometer.map { Fmt.distance($0) + " " + Fmt.distanceUnit } ?? "",
                           record.location].filter { !$0.isEmpty }.joined(separator: " · "))
                         .lineLimit(1)
                     if let n = record.photoIDs?.count, n > 0 {
@@ -1062,7 +1081,7 @@ struct DetailsCard: View {
         }
     }
 
-    private func money(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
+    private func money(_ v: Double) -> String { v.formatted(Fmt.currencyStyle.precision(.fractionLength(0))) }
 
     private func pressureText(_ info: VehicleInfo) -> String? {
         switch (info.tirePressureFront, info.tirePressureRear) {

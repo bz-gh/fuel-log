@@ -45,10 +45,10 @@ struct FillUpSummaryView: View {
                         .tracking(1)
                         .opacity(0.85)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(Fmt.mpg(tank.mpg)).font(Theme.number(60)).monospacedDigit()
-                        Text("MPG").font(Theme.number(20, .semibold)).opacity(0.85)
+                        Text(Fmt.economy(tank.mpg)).font(Theme.number(60)).monospacedDigit()
+                        Text(Fmt.economyUnit).font(Theme.number(20, .semibold)).opacity(0.85)
                     }
-                    Text("\(Fmt.miles(tank.distance)) mi on \(Fmt.gallons(tank.gallons)) gal")
+                    Text("\(Fmt.distance(tank.distance)) \(Fmt.distanceUnit) on \(Fmt.volume(tank.gallons)) \(Fmt.volumeUnit)")
                         .font(.subheadline)
                         .opacity(0.9)
                     if let change = summary.mpgChange, let pct = summary.mpgChangePercent {
@@ -60,16 +60,16 @@ struct FillUpSummaryView: View {
             case .partial:
                 heroMessage(symbol: "fuelpump.fill", title: "Partial Fill-up Saved",
                             text: summary.openTankMiles == nil
-                                ? "MPG starts after your next full fill-up."
-                                : "These gallons count toward your next full fill-up, which shows the MPG for the whole tank.")
+                                ? "Real \(Fmt.economyUnit) starts after your next full fill-up."
+                                : "This fuel counts toward your next full fill-up, which shows the \(Fmt.economyUnit) for the whole tank.")
             case .restarted:
                 heroMessage(symbol: "arrow.counterclockwise", title: "Starting a Fresh Count",
-                            text: "A fill-up wasn't logged, so the miles since the last one can't be measured. "
-                                + (entry.fill == .full ? "MPG picks up again at your next full fill-up."
-                                                       : "MPG picks up again after your next two full fill-ups."))
+                            text: "A fill-up wasn't logged, so the distance since the last one can't be measured. "
+                                + (entry.fill == .full ? "\(Fmt.economyUnit) picks up again at your next full fill-up."
+                                                       : "\(Fmt.economyUnit) picks up again after your next two full fill-ups."))
             case .starting:
                 heroMessage(symbol: "flag.fill", title: summary.tankCount == 0 ? "First Fill-up Logged" : "Starting Point Set",
-                            text: "Fill up to full next time and log it. Tankful works out real MPG from the miles between full fill-ups.")
+                            text: "Fill up to full next time and log it. Tankful works out real \(Fmt.economyUnit) from the distance between full fill-ups.")
             }
         }
         .foregroundStyle(.white)
@@ -97,10 +97,17 @@ struct FillUpSummaryView: View {
             .background(.white.opacity(0.2), in: .capsule)
     }
 
+    /// "3.4 MPG worse than last tank (−8.1%)", in the chosen economy unit. `change` is in MPG,
+    /// so it says which way is better whatever the unit.
     private func changeText(_ change: Double, _ pct: Double) -> String {
-        if abs(change) < 0.05 { return "Same as your last tank" }
-        let amount = abs(change).formatted(.number.precision(.fractionLength(1)))
-        return "\(amount) MPG \(change > 0 ? "better" : "worse") than last tank (\(Fmt.percent(pct)))"
+        guard let tank = summary.tank, let previous = summary.previousTank else { return "" }
+        let units = Fmt.units
+        let now = units.economy(fromMPG: tank.mpg), before = units.economy(fromMPG: previous.mpg)
+        let shown = now - before
+        if abs(shown) < 0.05 { return "Same as your last tank" }
+        let amount = abs(shown).formatted(.number.precision(.fractionLength(1)))
+        let percent = before > 0 ? shown / before * 100 : pct
+        return "\(amount) \(Fmt.economyUnit) \(change > 0 ? "better" : "worse") than last tank (\(Fmt.percent(percent)))"
     }
 
     // MARK: Comparison
@@ -119,7 +126,7 @@ struct FillUpSummaryView: View {
                                 Text(note).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("\(Fmt.mpg(bar.mpg)) MPG").font(.subheadline.weight(.semibold)).monospacedDigit()
+                            Text("\(Fmt.economy(bar.mpg)) \(Fmt.economyUnit)").font(.subheadline.weight(.semibold)).monospacedDigit()
                         }
                         GeometryReader { geo in
                             Capsule().fill(bar.color.gradient)
@@ -131,10 +138,10 @@ struct FillUpSummaryView: View {
                 if let tank = summary.tank, let dash = tank.dashboardMPG, let pct = tank.dashboardErrorPercent {
                     Divider()
                     HStack {
-                        Label("Dashboard said \(Fmt.mpg(dash))", systemImage: "gauge.with.needle")
+                        Label("Dashboard said \(Fmt.economy(dash))", systemImage: "gauge.with.needle")
                             .font(.subheadline)
                         Spacer()
-                        Text(Fmt.percent(pct))
+                        Text(Fmt.dashboardPercent(pct))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Fmt.errorColor(pct))
                     }
@@ -171,17 +178,17 @@ struct FillUpSummaryView: View {
                     row("Total", Fmt.money(cost))
                 }
                 if let price = entry.pricePerGallon {
-                    row("Price / gal", Fmt.price(price), detail: priceDetail)
+                    row("Price / \(Fmt.volumeUnit)", Fmt.price(price), detail: priceDetail)
                 }
-                row("Gallons", Fmt.gallons(entry.gallons) + (entry.fill == .partial ? " (partial)" : ""))
+                row(Fmt.units.volumeName.capitalized, Fmt.volume(entry.gallons) + (entry.fill == .partial ? " (partial)" : ""))
                 if let perMile = summary.costPerMile {
-                    row("Fuel cost per mile", perMile.formatted(.currency(code: "USD").precision(.fractionLength(2...3))))
+                    row("Fuel cost per \(Fmt.units.distance == .kilometers ? "km" : "mile")", Fmt.perDistance(perMile))
                 }
                 if let miles = summary.milesSinceLast, let days = summary.daysSinceLast {
-                    row("Since last fill-up", "\(Fmt.miles(miles)) mi · \(days == 0 ? "same day" : "\(days) day\(days == 1 ? "" : "s")")")
+                    row("Since last fill-up", "\(Fmt.distance(miles)) \(Fmt.distanceUnit) · \(days == 0 ? "same day" : "\(days) day\(days == 1 ? "" : "s")")")
                 }
                 if summary.kind == .partial, let miles = summary.openTankMiles {
-                    row("Tank so far", "\(Fmt.miles(miles)) mi · \(Fmt.gallons(summary.openTankGallons)) gal")
+                    row("Tank so far", "\(Fmt.distance(miles)) \(Fmt.distanceUnit) · \(Fmt.volume(summary.openTankGallons)) \(Fmt.volumeUnit)")
                 }
                 if !entry.station.isEmpty {
                     LabeledContent("Station") {
@@ -199,8 +206,11 @@ struct FillUpSummaryView: View {
     private var priceDetail: (String, Color)? {
         guard let change = summary.priceChange else { return nil }
         if abs(change) < 0.0005 { return ("same as last time", .secondary) }
-        let cents = (abs(change) * 100).formatted(.number.precision(.fractionLength(0...1)))
-        return change < 0 ? ("\(cents)¢ cheaper", .green) : ("\(cents)¢ more", .orange)
+        let shown = abs(Fmt.units.price(fromPerGallon: change))
+        let amount = Fmt.units.currency == "USD"
+            ? (shown * 100).formatted(.number.precision(.fractionLength(0...1))) + "¢"
+            : shown.formatted(Fmt.currencyStyle.precision(.fractionLength(2...3)))
+        return change < 0 ? ("\(amount) cheaper", .green) : ("\(amount) more", .orange)
     }
 
     private func row(_ label: String, _ value: String, detail: (String, Color)? = nil) -> some View {
