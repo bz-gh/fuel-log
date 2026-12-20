@@ -690,10 +690,21 @@ struct FixedDecimalField: View {
                     #if os(iOS)
                     .keyboardType(.numberPad)
                     #endif
-                Text(value == nil ? "00." + String(repeating: "0", count: decimals) : shown)
-                    .monospacedDigit()
-                    .foregroundStyle(value == nil ? AnyShapeStyle(.tertiary) : focused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    .allowsHitTesting(false)
+                HStack(spacing: 1) {
+                    Text(value == nil ? "00." + String(repeating: "0", count: decimals) : shown)
+                        .monospacedDigit()
+                        .foregroundStyle(value == nil ? AnyShapeStyle(.tertiary) : focused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    // The real field is invisible, so draw its cursor: digits go in at the end.
+                    if focused {
+                        Capsule()
+                            .fill(.tint)
+                            .frame(width: 2, height: 22)
+                            .phaseAnimator([1.0, 0.0]) { caret, opacity in
+                                caret.opacity(opacity)
+                            } animation: { _ in .easeInOut(duration: 0.5) }
+                    }
+                }
+                .allowsHitTesting(false)
             }
         } label: {
             if let symbol { Label(label, systemImage: symbol) } else { Text(label) }
