@@ -746,20 +746,39 @@ extension View {
     /// Adds a Done button above the iPhone/iPad number pad, which has no return key.
     func keyboardDoneButton() -> some View {
         #if os(iOS)
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                }
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
+        modifier(KeyboardDoneButton())
         #else
         self
         #endif
     }
 }
+
+#if os(iOS)
+/// The Done button floats just above the keyboard, but the form only scrolls the field being
+/// typed in clear of the keyboard itself, so the button sat on top of the number. While the
+/// keyboard is up, an inset as tall as the button makes the form keep the field above it.
+private struct KeyboardDoneButton: ViewModifier {
+    @State private var keyboardUp = false
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: keyboardUp ? 64 : 0)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+    }
+}
+#endif
 
 /// The coloured banner at the top of the fill-up form that shows this tank's MPG as you type.
 struct LiveMPGHeader: View {
