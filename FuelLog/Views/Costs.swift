@@ -242,7 +242,7 @@ struct ExpenseForm: View {
                 }
 
                 Section {
-                    NumberField("Amount", symbol: Fmt.currencySymbolImage, value: $amount, format: .number, prompt: Text(Fmt.money(0)))
+                    NumberField("Amount", symbol: Fmt.currencySymbolImage, value: $amount, format: .number, prompt: Text("0.00"), prefix: Fmt.currencySign)
                         .decimalKeyboard()
                     Picker(selection: $expense.repeats) {
                         ForEach(Expense.Repeat.allCases, id: \.self) { Text($0.title).tag($0) }

@@ -3,19 +3,29 @@ import PhotosUI
 import UniformTypeIdentifiers
 import FuelLogCore
 
-/// Buttons that fill a fill-up from the pump display or a receipt. Everything is read on the
-/// device by the system's own text recognition; nothing is sent anywhere.
+/// Buttons that fill a fill-up from a receipt: the camera, or a photo or file. Everything is read
+/// on the device by the system's own text recognition; nothing is sent anywhere.
 struct ScanButtons: View {
     let tint: Color
     let onRead: (PumpReading) -> Void
     @State private var showingPhotos = false
     @State private var showingFiles = false
+    @State private var showingCamera = false
     @State private var photoItem: PhotosPickerItem?
     @State private var working = false
     @State private var problem: String?
 
     var body: some View {
         HStack(spacing: 10) {
+            #if os(iOS)
+            if DocumentCamera.isSupported {
+                Button { showingCamera = true } label: {
+                    Label("Scan Receipt", systemImage: "camera.viewfinder").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(working)
+            }
+            #endif
             Menu {
                 Button("Photo Library…", systemImage: "photo.on.rectangle") { showingPhotos = true }
                 Button("Choose File…", systemImage: "folder") { showingFiles = true }
@@ -42,6 +52,15 @@ struct ScanButtons: View {
                 photoItem = nil
             }
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingCamera) {
+            DocumentCamera(maxPages: 1) { pages in
+                showingCamera = false
+                if let page = pages.first { read(page) }
+            }
+            .ignoresSafeArea()
+        }
+        #endif
         .alert("Couldn't Read the Numbers", isPresented: .constant(problem != nil), presenting: problem) { _ in
             Button("OK") { problem = nil }
         } message: { Text($0) }

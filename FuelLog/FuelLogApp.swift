@@ -137,6 +137,14 @@ enum Fmt {
         return parts.isEmpty ? "No interval set" : "Every " + parts.joined(separator: " or ")
     }
 
+    /// The chosen currency's sign, e.g. "$", "€", "CA$".
+    static var currencySign: String {
+        let f = NumberFormatter()
+        f.numberStyle = .currency
+        f.currencyCode = units.currency
+        return f.currencySymbol ?? units.currency
+    }
+
     /// An SF Symbol for the chosen currency's sign.
     static var currencySymbolImage: String {
         switch units.currency {

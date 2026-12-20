@@ -214,10 +214,12 @@ struct EventForm: View {
                         Label("Title", systemImage: "textformat")
                     }
                     DatePicker(selection: $event.date, displayedComponents: .date) { Label("Date", systemImage: "calendar") }
-                    NumberField("Odometer", symbol: "road.lanes", value: $event.odometer, format: .number, prompt: Text("Miles"))
+                    NumberField("Odometer", symbol: "road.lanes",
+                                value: $event.odometer.shown(Fmt.units.distance(fromMiles:), Fmt.units.miles(fromDistance:)),
+                                format: .number, prompt: Text(Fmt.units.distanceName.capitalized))
                         .decimalKeyboard()
                     NumberField(event.kind.amountLabel, symbol: Fmt.currencySymbolImage, value: $event.amount, format: .number,
-                                prompt: Text(Fmt.money(0)))
+                                prompt: Text("0.00"), prefix: Fmt.currencySign)
                         .decimalKeyboard()
                     if !store.drivers.isEmpty {
                         DriverPicker(driverID: $event.driverID, title: "Driver")

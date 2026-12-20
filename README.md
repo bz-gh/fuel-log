@@ -90,7 +90,7 @@ car's average, what it cost (per gallon and per mile), miles and days since the 
 any service coming due. A partial fill-up says its gallons count toward the next full tank; a
 missed fill-up says the count starts over.
 
-Receipts can be read with **From Photo**. (Live pump scanning was removed as unreliable.)
+Receipts can be read with **Scan Receipt** (the document camera, iPhone and iPad) or **From Photo**. (Live pump scanning was removed as unreliable.)
 
 On iPhone and iPad, touch and hold the app icon for a **Log Fill-up** quick action for each of
 up to four cars (yours first, then rentals; most recently filled up first).

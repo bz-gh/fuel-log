@@ -130,7 +130,7 @@ struct FillUpForm: View {
                     if let scanned {
                         ScanResultNote(reading: scanned)
                     } else {
-                        Text("Read \(units.volumeName), price and total from a photo of your receipt. It all happens on this device.")
+                        Text("Scan or pick a photo of your receipt to fill in \(units.volumeName), price and total. It all happens on this device.")
                     }
                 }
 
@@ -141,10 +141,11 @@ struct FillUpForm: View {
                         .decimalKeyboard()
                     FixedDecimalField(units.volumeName.capitalized, symbol: "drop.fill", value: pumpBinding(.gallons),
                                       decimals: units.volumeDecimals)
-                    NumberField("Price / \(units.volumeSymbol)", symbol: Fmt.currencySymbolImage, value: pumpBinding(.price), format: .number, prompt: Text("0.000"))
+                    NumberField("Price / \(units.volumeSymbol)", symbol: Fmt.currencySymbolImage, value: pumpBinding(.price), format: .number, prompt: Text("0.000"), prefix: Fmt.currencySign)
                         .decimalKeyboard()
                     NumberField("Total", symbol: "creditcard", value: pumpBinding(.total), format: .number,
-                                prompt: Text(Fmt.money(draft.cost ?? 0)))
+                                prompt: Text((draft.cost ?? 0).formatted(.number.precision(.fractionLength(2)))),
+                                prefix: Fmt.currencySign)
                         .decimalKeyboard()
                     if !store.drivers.isEmpty {
                         DriverPicker(driverID: $entry.driverID)
@@ -599,23 +600,37 @@ struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String
     @Binding var value: F.FormatInput?
     let format: F
     let prompt: Text
+    /// Shown just before the number, like a currency sign.
+    let prefix: String?
     @State private var text: String
+    @FocusState private var focused: Bool
 
-    init(_ label: String, symbol: String? = nil, value: Binding<F.FormatInput?>, format: F, prompt: Text) {
+    init(_ label: String, symbol: String? = nil, value: Binding<F.FormatInput?>, format: F, prompt: Text, prefix: String? = nil) {
         self.label = label
         self.symbol = symbol
         self._value = value
         self.format = format
         self.prompt = prompt
+        self.prefix = prefix
         self._text = State(initialValue: value.wrappedValue.map { format.format($0) } ?? "")
     }
 
     var body: some View {
         LabeledContent {
-            TextField(label, text: $text, prompt: prompt)
-                .multilineTextAlignment(.trailing)
-                .labelsHidden()
-                .monospacedDigit()
+            HStack(spacing: 0) {
+                if let prefix {
+                    Spacer(minLength: 0)
+                    Text(prefix).foregroundStyle(text.isEmpty ? .tertiary : .primary)
+                }
+                TextField(label, text: $text, prompt: prompt)
+                    .multilineTextAlignment(.trailing)
+                    .labelsHidden()
+                    .monospacedDigit()
+                    .focused($focused)
+                    .fixedSize(horizontal: prefix != nil, vertical: false)
+            }
+            .contentShape(.rect)
+            .onTapGesture { focused = true }
                 .onChange(of: text) { _, new in
                     let trimmed = new.trimmingCharacters(in: .whitespaces)
                     value = trimmed.isEmpty ? nil : try? format.parseStrategy.parse(trimmed)
@@ -822,7 +837,7 @@ struct ServiceForm: View {
                                 format: .number,
                                 prompt: Text(lastOdometer.map { "Last \(Fmt.distance($0))" } ?? Fmt.units.distanceName.capitalized))
                         .decimalKeyboard()
-                    NumberField("Cost", symbol: "creditcard", value: $record.cost, format: .number, prompt: Text(Fmt.money(0)))
+                    NumberField("Cost", symbol: "creditcard", value: $record.cost, format: .number, prompt: Text("0.00"), prefix: Fmt.currencySign)
                         .decimalKeyboard()
                     LabeledContent {
                         TextField("Shop", text: $record.location, prompt: Text("Dealer, shop, DIY"))
