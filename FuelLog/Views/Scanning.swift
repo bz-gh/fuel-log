@@ -36,6 +36,9 @@ struct ScanButtons: View {
             .buttonStyle(.bordered)
             .disabled(working)
         }
+        // Buttons in a narrow row can drop their icon; keep both buttons alike.
+        .labelStyle(.titleAndIcon)
+        .symbolRenderingMode(.monochrome)
         .controlSize(.large)
         .tint(tint)
         .photosPicker(isPresented: $showingPhotos, selection: $photoItem, matching: .images)

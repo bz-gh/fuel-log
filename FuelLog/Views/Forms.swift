@@ -622,7 +622,8 @@ struct NumberField<F: ParseableFormatStyle>: View where F.FormatOutput == String
                     Spacer(minLength: 0)
                     Text(prefix).foregroundStyle(text.isEmpty ? .tertiary : .primary)
                 }
-                TextField(label, text: $text, prompt: prompt)
+                // With a prefix the field hugs its text, so drop the (wider) placeholder once typed.
+                TextField(label, text: $text, prompt: prefix != nil && !text.isEmpty ? Text("") : prompt)
                     .multilineTextAlignment(.trailing)
                     .labelsHidden()
                     .monospacedDigit()
