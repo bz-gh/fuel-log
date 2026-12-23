@@ -8,7 +8,7 @@ Used for the reply in App Store Connect **and** App Review Information › Notes
 Hello, and thank you for reviewing Tankful for Mac. Build 4 is attached to this version. Answers to each point:
 
 1. SCREEN RECORDING
-Attached: a recording captured on a physical Mac. It starts by launching the app and shows the typical flow: the Home summary, logging a fill-up with real MPG and the summary that follows, a vehicle's records, logging service, adding an expense, the recall check, drivers and card pictures, and Settings. It uses sample data. Tankful has no accounts, no sign-in, no user-generated content shared with others, and nothing for sale, so there are no login, deletion, reporting or purchase flows to show.
+Attached: a recording captured on a physical Mac. It starts by launching the app and shows the typical flow: the Home summary, logging a fill-up with real MPG and the summary that follows, a vehicle's records, logging service, adding an expense, drivers and card pictures, and Settings. It uses sample data. Tankful has no accounts, no sign-in, no user-generated content shared with others, and nothing for sale, so there are no login, deletion, reporting or purchase flows to show.
 
 2. PURPOSE AND AUDIENCE
 Tankful is for anyone who owns, drives or rents a car and wants to know its real fuel economy and keep its records in one place. Dashboard readouts are often optimistic; Tankful calculates the real figure for every tank from the odometer and fuel, and shows how far off the car's own trip computer was. It also keeps service history and reminders, costs of ownership, insurance and registration card pictures, driver's license details, VIN details and safety recalls together. Everything stays in the user's own iCloud Drive, with no account.

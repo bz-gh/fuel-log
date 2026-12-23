@@ -8,7 +8,7 @@ section whenever something is submitted, approved or rejected.
 | Platform | Version | Build attached | State |
 |---|---|---|---|
 | iOS / iPadOS | 1.0 | 3 | **Waiting for Review** since Dec 8, 2026 (checked Dec 22: still queued, no new messages from Apple) |
-| macOS | 1.0 | 3 (build 4 uploaded Dec 22, to be attached once processed) | **Unresolved Issues**: submitted Dec 7, rejected under Guideline 2.1; Apple's message has no reply yet |
+| macOS | 1.0 | 4 | **Waiting for Review**: replied to the Guideline 2.1 request and resubmitted Dec 22, 2026, with the Mac recording |
 
 History:
 - Build 1 submitted, rejected under **Guideline 2.1 (Information Needed)**: Apple asked for a
@@ -18,15 +18,12 @@ History:
 - Build 3 (station picker, renamed to Tankful) uploaded for iOS and Mac on Dec 8, 2026. iOS
   resubmitted with the iPhone recording attached.
 
-Left to do for the Mac:
-1. Attach build 4 to macOS 1.0 once processed. If the upload says "Failed to Use Accounts", sign in
-   again under Xcode › Settings › Accounts.
-2. (Done Dec 22) `ReviewReply-Mac.md` is in App Review Information › Notes.
-3. Record the Mac walkthrough (`RecordingRunbook.md`), attach it, reply to Apple's message, submit.
+Both versions release automatically once approved, so one can reach the App Store before the other.
+If an upload says "Failed to Use Accounts", add the Apple account under Xcode › Settings › Accounts.
 
-Since build 3, on `main` for the next build: the fill-up form works out the third of gallons,
+Since build 3 (in Mac build 4; iOS gets these in its next build): the fill-up form works out the third of gallons,
 price and total; home screen quick actions to log a fill-up per car; a summary after each new
-fill-up; Settings › Region (units and currency); fuel typed with the decimal placed for you; Scan Pump removed (From Photo for receipts stays). Before submitting build 4, update the
+fill-up; Settings › Region (units and currency); fuel typed with the decimal placed for you; Scan Pump removed (From Photo for receipts stays). Before submitting the next iOS build, update the
 listing's promotional text and description from `Listing.md` and the third iPhone screenshot
 ("Snap the pump"), which shows the removed feature.
 

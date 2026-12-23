@@ -36,8 +36,9 @@ If a tap misses, just carry on.
 
 ## Mac recording
 
-Start a Snagit video of the whole screen, then tell Claude **"Mac ready"**. A copy of Tankful with
-the sample garage opens, so the recording starts with the app launching. Pause about a second on
+With Tankful closed, start a Snagit video of the **whole screen** (not a window: that leaves out the
+launch and the Settings window), then tell Claude **"Mac ready"**. A copy of Tankful with the sample
+garage opens, so the recording shows the app launching, which Apple requires. Pause about a second on
 each screen.
 
 | # | Do this |
