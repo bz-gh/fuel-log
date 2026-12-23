@@ -3,12 +3,12 @@
 Where the App Store release stands, and how to ship the next build. Update the status
 section whenever something is submitted, approved or rejected.
 
-## Status (updated Dec 8, 2026)
+## Status (updated Dec 22, 2026)
 
 | Platform | Version | Build attached | State |
 |---|---|---|---|
-| iOS / iPadOS | 1.0 | 3 | **Submitted for review Dec 8, 2026**, with the iPhone recording and notes |
-| macOS | 1.0 | 1 (build 3 is uploaded and VALID, not yet attached) | Not submitted |
+| iOS / iPadOS | 1.0 | 3 | **Waiting for Review** since Dec 8, 2026 (checked Dec 22: still queued, no new messages from Apple) |
+| macOS | 1.0 | 3 (build 4 uploaded Dec 22, to be attached once processed) | **Unresolved Issues**: submitted Dec 7, rejected under Guideline 2.1; Apple's message has no reply yet |
 
 History:
 - Build 1 submitted, rejected under **Guideline 2.1 (Information Needed)**: Apple asked for a
@@ -19,11 +19,10 @@ History:
   resubmitted with the iPhone recording attached.
 
 Left to do for the Mac:
-1. In App Store Connect › macOS 1.0, swap build 1 for build 3. On Dec 8 that page and the
-   iris API for the Mac version returned server errors (500); retry later.
-2. Record the Mac walkthrough (`RecordingRunbook.md`, Mac section) and attach it in App Review
-   Information › Attachment, with the same Notes as iOS.
-3. Submit the Mac version.
+1. Attach build 4 to macOS 1.0 once processed. If the upload says "Failed to Use Accounts", sign in
+   again under Xcode › Settings › Accounts.
+2. (Done Dec 22) `ReviewReply-Mac.md` is in App Review Information › Notes.
+3. Record the Mac walkthrough (`RecordingRunbook.md`), attach it, reply to Apple's message, submit.
 
 Since build 3, on `main` for the next build: the fill-up form works out the third of gallons,
 price and total; home screen quick actions to log a fill-up per car; a summary after each new

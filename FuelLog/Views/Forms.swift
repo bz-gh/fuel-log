@@ -130,7 +130,11 @@ struct FillUpForm: View {
                     if let scanned {
                         ScanResultNote(reading: scanned)
                     } else {
+                        #if os(iOS)
                         Text("Scan or pick a photo of your receipt to fill in \(units.volumeName), price and total. It all happens on this device.")
+                        #else
+                        Text("Pick a photo of your receipt to fill in \(units.volumeName), price and total. It all happens on this device.")
+                        #endif
                     }
                 }
 

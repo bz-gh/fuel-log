@@ -36,10 +36,24 @@ If a tap misses, just carry on.
 
 ## Mac recording
 
-1. Start a Snagit video of the whole screen, then tell me **"Mac ready"**.
-2. I'll launch a copy of Tankful that opens the same sample garage, so the recording starts with the app opening.
-3. Repeat steps 2–14 above. On the Mac, Drivers is in the sidebar, and Settings is under **Tankful › Settings…** (⌘,). In step 6, pick **Costco** from **Your stations** instead of using Find Stations Near Me, which would bring up a macOS location prompt.
-4. Stop Snagit and save the video to Desktop.
+Start a Snagit video of the whole screen, then tell Claude **"Mac ready"**. A copy of Tankful with
+the sample garage opens, so the recording starts with the app launching. Pause about a second on
+each screen.
+
+| # | Do this |
+|---|---|
+| 1 | Wait for **Home**, then scroll to the bottom and back up |
+| 2 | Click the **RAV4** card, then scroll slowly through its page and back up |
+| 3 | Click **Log Fill-up**. **Odometer** `19400`, **Gallons** `8600` (it becomes 8.600, about 38 MPG) |
+| 4 | Scroll down: **Dashboard MPG** `39.8`. Click **Station** and pick **Costco** (skip Find Stations Near Me) |
+| 5 | Click **Save**, look over the summary, click **Done** |
+| 6 | Under Maintenance, **Log Service**: **Tire Rotation**, odometer `19400`, cost `25`, **Save** |
+| 7 | Under Cost of Ownership, **Add Expense**: **Parking**, amount `12`, **Save** |
+| 8 | **•••** (top right) › **Check for Recalls…**, wait for the results, then close |
+| 9 | Show the sidebar if it's hidden, click **Drivers**, and click Jordan's license picture |
+| 10 | **Tankful › Settings…** (⌘,), scroll through Region, Privacy and Backups. Don't turn the lock on |
+
+Stop Snagit and save the video to Desktop.
 
 ## When you're done
 

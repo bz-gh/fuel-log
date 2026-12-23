@@ -38,10 +38,11 @@ Alternative: **Real MPG, service & car cards** (29)
 > • See where you fill up most and which stations are cheaper than your average
 >
 > FAST FILL-UPS
-> • Read gallons, price and total from a photo of your receipt, or type any two and Tankful works out the third
+> • Read gallons, price and total from a photo of your receipt; only numbers that check out are filled in
+> • Receipts are read entirely on your device; the picture is never stored or sent
+> • Or type any two of gallons, price and total, and Tankful works out the third
 > • After each fill-up, see that tank's real MPG next to your last tank and your average
-> • It only fills in numbers that check out (gallons × price = total)
-> • Read entirely on your device; the picture is never stored or sent
+> • Use miles or kilometers, gallons or liters, MPG or L/100 km, and your own currency
 >
 > YOUR WHOLE GARAGE AT A GLANCE
 > • Home shows this year's spending, miles and price per gallon across all your cars
@@ -79,7 +80,7 @@ Alternative: **Real MPG, service & car cards** (29)
 >
 > Made for iPhone, iPhone Duo, iPad and Mac, with full dark mode.
 
-(about 2,650)
+(about 2,870)
 
 ## Keywords (100 max, commas, no spaces after commas)
 
